@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SSH · Redes de Computadores II</title>
+
+<!-- ==========================================================
+     MIRA-DEFAULT · template oficial padrão do Mira
+     ----------------------------------------------------------
+     Um slide = um título em cima e uma animação ocupando todo o
+     resto do quadro 16:9. Sem card, sem pílulas, sem moldura: a
+     animação É o slide.
+
+     Veio do mira-studio-full, mas SÓ a parte de animação. Ficaram
+     de fora, de propósito, as coisas que existem para gravar:
+       - regra dos terços (animação 2/3 + câmera 1/3)
+       - layout de câmera cheia
+       - teleprompter e gravador
+     Slide comum não tem câmera. Quem precisa gravar usa
+     /mira-studio-full (16:9) ou /mira-studio (9:16), que seguem
+     existindo com essas peças.
+
+     ESTRUTURA DE UM SLIDE DE CONTEÚDO (é o contrato; os agentes
+     de animação procuram .anim-stage):
+
+       <section>
+         <div class="slide-main">
+           <h2>Título <span class="accent">destacado</span></h2>
+           <div class="anim-stage"><svg id="..."></svg></div>
+         </div>
+       </section>
+
+     O PALCO OCUPA O QUADRO INTEIRO, de borda a borda: o .anim-stage
+     é absoluto e cobre a <section> toda, por baixo do título. Não é
+     mais "o que sobra depois do título".
+
+     O TÍTULO FICA POR CIMA de tudo que é do template. A faixa de
+     z-index deste arquivo vai até 10; os módulos de autoria
+     (mira-draw, mira-edit) usam 99998 e acima, e continuam acima do
+     título de propósito, senão não daria para desenhar nem editar
+     por cima dele.
+
+     A ANIMAÇÃO EVITA A FAIXA DO TÍTULO. O palco() mede o título e
+     entrega a faixa livre em unidades do viewBox:
+
+       F.topo         y onde a área livre começa (abaixo do título)
+       F.alturaUtil   altura dessa área
+       F.vy(k)        mapeia 0..1 na faixa livre. Use no lugar de F.H * k
+
+     Regra: nada FOCAL acima de F.topo. Ambiente pode atravessar,
+     porque atrás do título ele lê como profundidade, não como
+     conflito. Os 50px de padding continuam sendo a área segura das
+     bordas.
+     ========================================================== -->
+<link href="assets/vendor/inter.css" rel="stylesheet">
+<script src="assets/vendor/d3.v7.min.js"></script>
+<style>
+/* @MIRA:THEME:START */
+/* MIRA THEME: light-minimal com a cor do Ifes
+   Fundo claro, tipografia escura. Primária = verde institucional
+   do Ifes (#2F9E41), acento = verde escuro para texto sobre fundo claro. */
+:root {
+    --mira-primary: #2F9E41;
+    --mira-crop: #35D07F;
+    --mira-bg: #FAFAF7;
+    --mira-text: #1A1A1A;
+    --mira-text-soft: rgba(26, 26, 26, 0.72);
+    --mira-text-softer: rgba(26, 26, 26, 0.50);
+    --mira-card-bg: rgba(255, 255, 255, 0.85);
+    --mira-card-border: rgba(0, 0, 0, 0.08);
+    --mira-glow-soft: rgba(47, 158, 65, 0.15);
+    --mira-glow-strong: rgba(47, 158, 65, 0.25);
+    --mira-icon-bg: rgba(47, 158, 65, 0.15);
+    --mira-icon-border: rgba(47, 158, 65, 0.30);
+    --mira-pill-bg: rgba(0, 0, 0, 0.03);
+    --mira-pill-border: rgba(0, 0, 0, 0.08);
+    --mira-stage-glow: rgba(47, 158, 65, 0.06);
+    --mira-accent-2: #1E7A30;
+}
+
+/* ============================================================
+   MIRA — base.css
+   Estrutura compartilhada por todos os temas.
+   Os temas definem apenas as CSS variables (--mira-*).
+   ============================================================ */
+
+body {
+    background: var(--mira-bg);
+    min-height: 100vh;
+    color: var(--mira-text);
+    font-family: 'Inter', sans-serif;
+}
+
+.primary-color { color: var(--mira-primary); }
+.primary-bg { background: var(--mira-primary); }
+
+.glass-card {
+    background: var(--mira-card-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--mira-card-border);
+    box-shadow: 0 10px 30px var(--mira-glow-soft);
+    transition: all 0.3s ease;
+    border-radius: 0.75rem;
+}
+
+.glass-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px var(--mira-glow-strong);
+}
+
+.icon-hero {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    background: var(--mira-icon-bg);
+    border: 1px solid var(--mira-icon-border);
+}
+
+.attribute-pill {
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    transition: all 0.25s ease;
+    border-radius: 9999px;
+}
+
+.attribute-pill:hover {
+    background: var(--mira-icon-bg);
+    border-color: var(--mira-icon-border);
+    transform: translateY(-3px);
+}
+
+/* Palco de animação D3 — tamanho padrão do canvas */
+.anim-stage {
+    width: 100%;
+    height: clamp(400px, 60vh, 620px);
+    background: radial-gradient(circle at 50% 50%, var(--mira-stage-glow), transparent 70%);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.anim-stage svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.replay-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    color: var(--mira-text-soft);
+    border-radius: 9999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.replay-btn:hover {
+    background: var(--mira-icon-bg);
+    color: var(--mira-primary);
+}
+
+.text-soft { color: var(--mira-text-soft); }
+.text-softer { color: var(--mira-text-softer); }
+
+@keyframes mira-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.08); opacity: 0.85; }
+}
+
+@keyframes mira-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@keyframes mira-gradient-shift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* @MIRA:THEME:END */
+
+/* ----------------------------------------------------------
+   A estrutura vem DEPOIS do bloco do tema de propósito: o
+   "npx mira-animator new --theme=..." troca só aquele bloco, e
+   o que está aqui embaixo precisa continuar valendo por cima do
+   que o tema trouxer.
+   ---------------------------------------------------------- */
+:root {
+    --accent: var(--mira-primary);
+    --bg: var(--mira-bg);
+    --ink: var(--mira-text);
+    --muted: var(--mira-text-soft);
+    --line: var(--mira-card-border);
+    /* quadro 16:9 que cabe inteiro na janela */
+    --fmt-w: min(100vw, calc(100vh * 16 / 9));
+    --fmt-h: calc(var(--fmt-w) * 9 / 16);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: #000000; scroll-behavior: smooth; scroll-snap-type: y proximity; }
+/* sem barra de rolagem: ela roubaria largura do quadro e criaria
+   scroll horizontal em tela cheia. Navegue por seta ou roda. */
+html { scrollbar-width: none; overflow-x: hidden; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+body {
+    background: #000000;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+body > section {
+    position: relative;
+    width: var(--fmt-w);
+    height: var(--fmt-h);
+    min-height: var(--fmt-h);
+    /* centraliza o quadro: em tela que não é 16:9 a sobra vira
+       faixa cinza acima e abaixo, nunca o slide seguinte */
+    margin: calc((100vh - var(--fmt-h)) / 2) 0;
+    scroll-margin-top: calc((100vh - var(--fmt-h)) / 2);
+    overflow: hidden;
+    background: var(--bg);
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+}
+
+/* DIRETIVA DA CAPA: o título do primeiro slide nunca quebra
+   deixando artigo ou preposição sozinho na linha de baixo. */
+body > section:first-of-type h1,
+body > section:first-of-type h2 { text-wrap: balance; }
+
+h1 { font-size: clamp(34px, 7.4vh, 72px); line-height: 1.02; letter-spacing: -.02em; font-weight: 800; }
+h2 { font-size: clamp(28px, 4.6vh, 46px); line-height: 1.1; letter-spacing: -.01em; font-weight: 800; }
+p  { font-size: clamp(15px, 2vh, 20px); line-height: 1.5; color: var(--muted); }
+.accent { color: var(--accent); }
+
+/* ---------- capa e encerramento: texto centrado no quadro ---------- */
+.slide-centro {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 50px;
+    text-align: center;
+}
+.slide-centro .marca {
+    font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--mira-text-softer);
+}
+
+/* ---------- slide de conteúdo: título em cima, animação no resto ---------- */
+.slide-main {
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 50px;              /* área segura */
+}
+/* o título fica POR CIMA do palco, que agora passa por baixo dele.
+   z-index 10 é o teto deste template; mira-draw e mira-edit vivem em
+   99998 e acima, e continuam por cima do título de propósito, senão
+   não daria para desenhar nem editar sobre ele. */
+.slide-main h2 {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+}
+
+/* o palco: O QUADRO INTEIRO, de borda a borda.
+
+   `inset: 0` resolve contra a <section>, porque o .slide-main é
+   estático e a <section> é `position: relative`. Sair do fluxo é o
+   que faz o palco passar POR BAIXO do título em vez de começar
+   depois dele.
+
+   Os resets de fundo e raio não são enfeite. Quando o
+   "new --theme=..." injeta o base.css, ele traz `.anim-stage` com
+   altura fixa (clamp 400-620px), glow radial e cantos arredondados,
+   que é a linguagem de CARD. Aqui o palco É o slide: sem neutralizar
+   isso, o deck gerado sai com uma caixinha arredondada no meio, que
+   é exatamente o que este template existe para não ser. */
+.anim-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    background: none;
+    border-radius: 0;
+}
+.anim-stage svg { width: 100%; height: 100%; display: block; }
+
+/* @MIRA:RESPONSIVE:START */
+/* ============================================================
+   MIRA — responsive.css  (camada de reflow mobile-first)
+   Objetivo: TODO slide 16:9 do Mira vira legível no celular em
+   retrato SEM arquivo mobile separado. O mesmo deck se reorganiza:
+   fontes encolhem, grids empilham, padding reduz, palcos escalam.
+
+   Estratégia: os decks nascem "desktop-first" (classes Tailwind com
+   tamanhos fixos: text-6xl, p-10, ...). Esta camada sobrescreve essas
+   classes abaixo de 640px. Usa !important de propósito — precisa
+   vencer o Tailwind CDN (injetado em runtime) em decks legados sem
+   reescrever o HTML. Os clamps têm teto ~= valor desktop, então em
+   telas largas nada muda; só encolhem no estreito.
+   ============================================================ */
+
+/* Guarda universal contra overflow horizontal (o "print cortado" no zap). */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas, iframe, table, pre { max-width: 100%; }
+
+@media (max-width: 640px) {
+
+  /* --- Tipografia fluida: encolhe títulos gigantes no celular --- */
+  .text-9xl { font-size: clamp(3rem, 12vw, 5rem)      !important; line-height: 1.05 !important; }
+  .text-8xl { font-size: clamp(2.75rem, 11vw, 4.5rem) !important; line-height: 1.06 !important; }
+  .text-7xl { font-size: clamp(2.25rem, 10vw, 3.75rem)!important; line-height: 1.08 !important; }
+  .text-6xl { font-size: clamp(2rem, 9vw, 3rem)       !important; line-height: 1.1  !important; }
+  .text-5xl { font-size: clamp(1.75rem, 8vw, 2.5rem)  !important; line-height: 1.12 !important; }
+  .text-4xl { font-size: clamp(1.5rem, 7vw, 2rem)     !important; line-height: 1.15 !important; }
+  .text-3xl { font-size: clamp(1.35rem, 6vw, 1.75rem) !important; line-height: 1.2  !important; }
+  .text-2xl { font-size: clamp(1.2rem, 5vw, 1.5rem)   !important; line-height: 1.25 !important; }
+  .text-xl  { font-size: clamp(1.05rem, 4.5vw, 1.25rem)!important; line-height: 1.3 !important; }
+
+  /* Títulos: quebram entre palavras; só partem uma palavra se ela sozinha
+     estourar a largura. Sem hyphens:auto — em PT ele hifena no meio
+     ("pode-rosas") e fica feio em título de display. */
+  h1, h2, h3 { overflow-wrap: break-word; }
+
+  /* --- Espaçamento: paddings de desktop sufocam o celular --- */
+  .p-12 { padding: 1.25rem !important; }
+  .p-10 { padding: 1.15rem !important; }
+  .p-8  { padding: 1.05rem !important; }
+  .px-12, .px-10 { padding-left: 1.15rem !important; padding-right: 1.15rem !important; }
+  .px-8 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .py-16 { padding-top: 2.5rem !important; padding-bottom: 2.5rem !important; }
+  .gap-8 { gap: 1rem !important; }
+  .gap-10, .gap-12 { gap: 1.25rem !important; }
+
+  /* --- Layout: seção de slide sempre alcançável pelo topo ---
+     min-h-screen + justify-center clipa o topo quando o conteúdo é
+     maior que a tela. No celular, ancora no topo e deixa rolar. */
+  .min-h-screen {
+    min-height: 100dvh !important;
+    height: auto !important;
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+  .min-h-screen.justify-center,
+  .min-h-screen.items-center { justify-content: flex-start !important; }
+
+  /* --- Grids/flex de 2+ colunas empilham (redundante ao md: do
+         Tailwind, mas cobre grids sem breakpoint declarado). --- */
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 { grid-template-columns: 1fr !important; }
+
+  /* --- Palco de animação (D3/SVG/canvas): nunca estoura a largura,
+         mantém proporção e encolhe a altura. --- */
+  .anim-stage {
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    min-height: 0 !important;
+  }
+
+  /* --- Tabelas: fonte menor + rolagem horizontal se precisar. --- */
+  table { font-size: 0.82rem !important; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+
+  /* --- Controles flutuantes respeitam a safe-area do iPhone. --- */
+  #mira-next, #next-card {
+    bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    right: max(1rem, env(safe-area-inset-right)) !important;
+    width: 44px !important; height: 44px !important;
+  }
+}
+/* @MIRA:RESPONSIVE:END */
+
+/* ---------- marca Ifes Campus Cachoeiro: canto de todo slide; grande na capa ---------- */
+body > section::before {
+    content: ''; position: absolute; z-index: 11; pointer-events: none;
+    top: calc(var(--fmt-h) * .03); left: calc(var(--fmt-w) * .018);
+    width: calc(var(--fmt-h) * .12); height: calc(var(--fmt-h) * .12);
+    background: url(assets/ifes-cachoeiro.png) left top / contain no-repeat;
+}
+body > section:first-of-type::before { display: none; }
+.logo-capa { height: calc(var(--fmt-h) * .24); width: auto; margin-bottom: 6px; }
+
+.slide-centro { position: relative; z-index: 1; }
+.passos { font-size: clamp(14px, 1.9vh, 19px); color: var(--mira-text-soft); }
+.passos strong { color: var(--mira-primary); }
+</style>
+</head>
+<body>
+
+
+<!-- === SLIDE 1 · CAPA === -->
+<section>
+    <!-- @MIRA:SIZE 3/10 -->
+    <div class="anim-stage"><svg id="stage-capa" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <img class="logo-capa" src="assets/ifes-cachoeiro.png" alt="Instituto Federal do Espírito Santo, Campus Cachoeiro de Itapemirim">
+        <span class="marca">Redes de Computadores II · Aula 11</span>
+        <h1>SSH: o terminal <span class="accent">de outra máquina</span></h1>
+        <p>Rafael Silva Guimarães · 2027</p>
+    </div>
+</section>
+
+<!-- === SLIDE 2 === -->
+<section>
+    <div class="slide-main">
+        <h2>Telnet entrega a <span class="accent">senha</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-telnet" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 3 === -->
+<section>
+    <div class="slide-main">
+        <h2>Cliente ssh, servidor <span class="accent">sshd</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-cliserv" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 4 === -->
+<section>
+    <div class="slide-main">
+        <h2>Instalar e <span class="accent">conferir</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-instalar" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 5 === -->
+<section>
+    <div class="slide-main">
+        <h2>Primeiro acesso: a <span class="accent">impressão digital</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-known" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 6 === -->
+<section>
+    <div class="slide-main">
+        <h2>Senha ou <span class="accent">chave</span>?</h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-par" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 7 === -->
+<section>
+    <div class="slide-main">
+        <h2>ssh-keygen e <span class="accent">ssh-copy-id</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-keygen" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 8 === -->
+<section>
+    <div class="slide-main">
+        <h2>Como a chave prova <span class="accent">quem é você</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-desafio" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 9 === -->
+<section>
+    <div class="slide-main">
+        <h2>Um comando, <span class="accent">sem abrir sessão</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-remoto" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 10 === -->
+<section>
+    <div class="slide-main">
+        <h2>scp: copiar entre <span class="accent">máquinas</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-scp" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 11 === -->
+<section>
+    <div class="slide-main">
+        <h2>Configurar o <span class="accent">servidor</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-config" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 12 === -->
+<section>
+    <div class="slide-main">
+        <h2>Quem entrou na <span class="accent">minha máquina</span>?</h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-quem" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 13 === -->
+<section>
+    <div class="slide-main">
+        <h2>Túnel: a porta do colega <span class="accent">aqui</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-tunel" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 14 === -->
+<section>
+    <div class="slide-main">
+        <h2>Os erros que <span class="accent">vão aparecer</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-erros" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 15 · ENCERRAMENTO: atividade === -->
+<section>
+    <div class="anim-stage"><svg id="stage-fim" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <span class="marca">Atividade da aula</span>
+        <h2>Entrar <span class="accent">sem senha</span></h2>
+        <p>Gere a sua chave, copie para o colega e entre na VM dele sem digitar senha.</p>
+        <p class="passos">Depois: <strong>um scp de ida e volta e o seu banner no login do colega</strong></p>
+    </div>
+</section>
+
+<script>
+/* ==============================================================
+   Animações do deck. Cada cena é uma função de `ms` (sem estado
+   acumulado), então Replay, reentrada e loop nunca deixam dois
+   atores correndo juntos: o regente zera o relógio e o quadro é
+   recalculado do zero.
+   ============================================================== */
+(function () {
+    'use strict';
+
+    function cor(nome, reserva) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+        return v || reserva;
+    }
+    var COR = {
+        marca: cor('--mira-primary', '#FF904D'),
+        acento: cor('--mira-accent-2', '#FFC766'),
+        tinta: cor('--mira-text', '#ffffff'),
+        suave: cor('--mira-text-soft', N(.7)),
+        fraco: cor('--mira-text-softer', N(.5)),
+        linha: cor('--mira-card-border', N(.1)),
+        vidro: cor('--mira-card-bg', N(.05)),
+        fundo: cor('--mira-bg', '#000000')
+    };
+    /* neutro: a cor do texto do tema com alfa, para servir em fundo claro e escuro */
+    var RGB_TINTA = (function () { var c = d3.color(COR.tinta); return c ? c.r + ',' + c.g + ',' + c.b : '255,255,255'; })();
+    function N(a) { return 'rgba(' + RGB_TINTA + ',' + a + ')'; }
+    var MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+    function reger(svgId, quadro) {
+        var svg = document.getElementById(svgId);
+        var slide = svg && svg.closest('section');
+        if (!slide || typeof IntersectionObserver !== 'function') {
+            d3.timer(function (ms) { quadro(ms); });
+            return;
+        }
+        var relogio = null, visivel = false;
+        d3.timer(function (ms) {
+            if (!visivel) { quadro(0); return; }
+            if (relogio === null) relogio = ms;
+            quadro(ms - relogio);
+        });
+        new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (e) {
+                if (e.isIntersecting === visivel) return;
+                visivel = e.isIntersecting;
+                relogio = null;
+            });
+        }, { threshold: 0.6 }).observe(slide);
+    }
+
+    function palco(svgId) {
+        var svg = d3.select('#' + svgId);
+        if (svg.empty()) return null;
+        var caixa = svg.node().closest('.anim-stage');
+        var secao = caixa && caixa.closest ? caixa.closest('section') : null;
+        var titulo = secao && secao.querySelector
+            ? secao.querySelector('.slide-main h2, .slide-main h1')
+            : null;
+        var RESPIRO = 18;
+        var F = { W: 960, H: 460, topo: 0, alturaUtil: 460 };
+        F.vy = function (k) { return F.topo + F.alturaUtil * k; };
+        function casar() {
+            var r = caixa.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) F.H = Math.round(F.W * r.height / r.width);
+            svg.attr('viewBox', '0 0 ' + F.W + ' ' + F.H);
+            F.topo = 0;
+            if (titulo && titulo.getBoundingClientRect && r.height > 0) {
+                var t = titulo.getBoundingClientRect();
+                var basePx = Math.max(0, (t.bottom || 0) - (r.top || 0));
+                F.topo = Math.round(F.H * basePx / r.height) + RESPIRO;
+                F.topo = Math.min(F.topo, Math.round(F.H * 0.40));
+            }
+            /* respeita a área segura de baixo (50px do .slide-main) */
+            F.alturaUtil = F.H - F.topo - Math.round(F.H * 0.05);
+            if (caixa.style && caixa.style.setProperty) {
+                caixa.style.setProperty('--mira-titulo-h', F.topo + 'px');
+            }
+        }
+        casar();
+        window.addEventListener('resize', casar);
+        svg.selectAll('*').remove();
+        return { svg: svg, F: F };
+    }
+
+    /* ---------- utilitários ---------- */
+    function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function fa(t, a, b) { return cl((t - a) / (b - a)); }      /* progresso 0..1 da janela [a,b] */
+    function lp(a, b, k) { return a + (b - a) * k; }
+    var eO = d3.easeQuadOut, eI = d3.easeQuadIn, eIO = d3.easeQuadInOut, eS = d3.easeSinInOut;
+    function semente(s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+    function txt(g, o) {
+        return g.append('text').attr('x', o.x || 0).attr('y', o.y || 0)
+            .attr('text-anchor', o.a || 'middle').attr('dominant-baseline', 'middle')
+            .attr('font-size', o.s || 14).attr('font-weight', o.w || 600)
+            .attr('font-family', o.f || 'inherit').attr('fill', o.c || COR.tinta)
+            .attr('letter-spacing', o.ls || 0).text(o.t || '');
+    }
+    /* ponto ao longo de uma polilinha, por fração do comprimento total */
+    function naPolilinha(pts, k) {
+        var seg = [], tot = 0;
+        for (var i = 1; i < pts.length; i++) {
+            var l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            seg.push(l); tot += l;
+        }
+        var alvo = cl(k) * tot;
+        for (var j = 0; j < seg.length; j++) {
+            if (alvo <= seg[j] || j === seg.length - 1) {
+                var u = seg[j] ? cl(alvo / seg[j]) : 0;
+                return { x: lp(pts[j].x, pts[j + 1].x, u), y: lp(pts[j].y, pts[j + 1].y, u) };
+            }
+            alvo -= seg[j];
+        }
+        return pts[pts.length - 1];
+    }
+    /* monta a cena e a remonta no resize; o quadro devolvido é regido pelo slide */
+    function cena(id, montar) {
+        var p = palco(id); if (!p) return;
+        var q = montar(p.svg, p.F);
+        window.addEventListener('resize', function () { p.svg.selectAll('*').remove(); q = montar(p.svg, p.F); });
+        reger(id, function (ms) { q(ms); });
+    }
+
+
+    /* ---------- peças comuns deste deck ---------- */
+    /* equipamento: caixa com o nome; roteador em pílula na cor da marca */
+    function equip(g, x, y, nome, o) {
+        o = o || {};
+        var w = o.w || 92, h = o.h || 54, rt = nome.charAt(0) === 'r';
+        var e = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        e.append('rect').attr('class', 'corpo').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h)
+            .attr('rx', rt ? h / 2 : 10).attr('fill', COR.fundo)
+            .attr('stroke', rt ? COR.marca : N(.45)).attr('stroke-width', 2.5);
+        txt(e, { y: 1, s: o.s || 20, w: 800, f: MONO, c: rt ? COR.marca : COR.tinta, t: nome });
+        return e;
+    }
+    /* texto sendo digitado: mostra a fração k da string */
+    function digitar(el, s, k) { el.text(s.slice(0, Math.round(s.length * cl(k)))); }
+    /* painel de terminal */
+    function terminal(g, x, y, w, h, titulo) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12)
+            .attr('fill', N(.05)).attr('stroke', N(.25));
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 26).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) {
+            g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 13).attr('r', 4).attr('fill', N(.25));
+        });
+        txt(g, { x: x + w / 2, y: y + 13, s: 12, w: 600, c: COR.fraco, t: titulo });
+    }
+
+    /* ---------- peças do decks 07 e 08 ---------- */
+    function pacote(g, rot, cor) {
+        var p = g.append('g'), w = rot.length * 7.8 + 22;
+        p.append('rect').attr('x', -w / 2).attr('y', -13).attr('width', w).attr('height', 26).attr('rx', 13).attr('fill', cor || COR.marca);
+        txt(p, { y: 1, s: 12, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return p;
+    }
+    function ir(el, x, y, s) { el.attr('transform', 'translate(' + x + ',' + y + ')' + (s ? ' scale(' + s + ')' : '')); }
+    function caixa(g, x, y, w, h, o) {
+        o = o || {};
+        return g.append('rect').attr('x', x - w / 2).attr('y', y - h / 2).attr('width', w).attr('height', h).attr('rx', o.rx || 10)
+            .attr('fill', o.fill || COR.fundo).attr('stroke', o.stroke || N(.35)).attr('stroke-width', o.sw || 2);
+    }
+    /* bloco de código com destaque por linha; colore strings e palavras-chave */
+    var KW = /^(import|while|True|def|for|in|return|from)$/;
+    function codigo(g, x, y, w, h, titulo, linhas) {
+        terminal(g, x, y, w, h, titulo);
+        var passo = Math.min(28, (h - 50) / linhas.length), y0 = y + 44;
+        var barra = g.append('rect').attr('x', x + 6).attr('width', w - 12).attr('height', passo - 2).attr('rx', 5).attr('fill', COR.marca).attr('opacity', 0);
+        linhas.forEach(function (l, i) {
+            var yy = y0 + i * passo;
+            txt(g, { x: x + 24, y: yy, a: 'end', s: 11, w: 600, f: MONO, c: COR.fraco, t: String(i + 1) });
+            var e = g.append('text').attr('x', x + 34).attr('y', yy).attr('dominant-baseline', 'middle').attr('font-family', MONO)
+                .attr('font-size', 12.5).attr('font-weight', 600).style('white-space', 'pre');
+            l.split(/("[^"]*")/).forEach(function (parte) {
+                if (!parte) return;
+                if (parte.charAt(0) === '"') { e.append('tspan').attr('fill', COR.acento).text(parte); return; }
+                parte.split(/(\b\w+\b)/).forEach(function (p) {
+                    if (p) e.append('tspan').attr('fill', KW.test(p) ? COR.marca : COR.tinta).attr('font-weight', KW.test(p) ? 800 : 600).text(p);
+                });
+            });
+        });
+        return { foco: function (i, k) { barra.attr('opacity', i < 0 ? 0 : .18 * (k === undefined ? 1 : k)).attr('y', y0 + i * passo - passo / 2 + 1); } };
+    }
+    /* qual linha está em foco no instante c: lista de [inicio, linha] */
+    function linhaEm(c, roteiro) { var l = -1; roteiro.forEach(function (r) { if (c >= r[0]) l = r[1]; }); return l; }
+    function linhaTerm(g, x, y, s) {
+        var e = g.append('text').attr('x', x).attr('y', y).attr('dominant-baseline', 'middle').attr('font-family', MONO).attr('font-size', s || 12.5).attr('font-weight', 600).style('white-space', 'pre');
+        return { el: e, p: e.append('tspan').attr('fill', COR.marca), c: e.append('tspan').attr('fill', COR.tinta) };
+    }
+
+    function hostComPorta(g, F, x0, x1, y0, y1, porta) {
+        g.append('rect').attr('x', x0).attr('y', y0).attr('width', x1 - x0).attr('height', y1 - y0).attr('rx', 16).attr('fill', N(.04)).attr('stroke', N(.35)).attr('stroke-width', 2);
+        txt(g, { x: (x0 + x1) / 2, y: y0 + 18, s: 12, w: 700, f: MONO, c: COR.suave, t: 'Ubuntu · 127.0.0.1' });
+        var yp = (y0 + y1) / 2;
+        var slot = g.append('rect').attr('x', x0 - 10).attr('y', yp - 18).attr('width', 20).attr('height', 36).attr('rx', 4).attr('fill', COR.fundo).attr('stroke', N(.45)).attr('stroke-width', 2);
+        var rot = txt(g, { x: x0 - 16, y: yp - 30, a: 'start', s: 12, w: 800, f: MONO, c: COR.marca, t: ':' + porta });
+        return { slot: slot, rot: rot, yp: yp };
+    }
+    function socketIcone(g, rot) {
+        var s = g.append('g');
+        s.append('rect').attr('x', -60).attr('y', -20).attr('width', 120).attr('height', 40).attr('rx', 20).attr('fill', COR.marca);
+        txt(s, { y: 1, s: 13, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return s;
+    }
+
+    function some(c, a, b) { return 1 - fa(c, a, b); }
+    function viaja(el, c, a, b, x0, y0, x1, y1, arco) {
+        var k = fa(c, a, b), e = eIO(k);
+        el.attr('opacity', k > 0 && k < 1 ? 1 : 0); ir(el, lp(x0, x1, e), lp(y0, y1, e) - Math.sin(Math.PI * e) * (arco || 0));
+        return k;
+    }
+    /* ---------- peças do deck 10 ---------- */
+    function tubo(g, x0, y0, x1, y1) {
+        var t = g.append('g');
+        var a = t.append('line').attr('stroke', COR.marca).attr('stroke-width', 14).attr('stroke-linecap', 'round').attr('opacity', .16);
+        var b = t.append('line').attr('stroke', COR.marca).attr('stroke-width', 2).attr('stroke-dasharray', '6 5');
+        return {
+            g: t, mostra: function (k) {
+                var x = lp(x0, x1, cl(k)), y = lp(y0, y1, cl(k));
+                [a, b].forEach(function (l) { l.attr('x1', x0).attr('y1', y0).attr('x2', x).attr('y2', y); });
+                t.attr('opacity', k > 0 ? 1 : 0);
+            }
+        };
+    }
+    function chip(g, x, y, w, rot, cor, s) {
+        var cg = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        cg.append('rect').attr('x', -w / 2).attr('y', -17).attr('width', w).attr('height', 34).attr('rx', 17).attr('fill', COR.fundo).attr('stroke', cor || COR.marca).attr('stroke-width', 2);
+        txt(cg, { y: 1, s: s || 13, w: 800, f: MONO, c: cor || COR.marca, t: rot });
+        return cg;
+    }
+    /* sessão de terminal: linhas [prompt, texto, início, cor]; com prompt o texto é digitado */
+    function sessao(g, x, y, w, h, titulo, L, s) {
+        terminal(g, x, y, w, h, titulo);
+        s = s || 13;
+        var dy = s * 1.75;
+        var it = L.map(function (l, i) {
+            var lt = linhaTerm(g, x + 14, y + 44 + i * dy, s);
+            lt.p.text(l[0]); if (l[3]) lt.c.attr('fill', l[3]);
+            return { lt: lt, s: l[1], t: l[2], dur: l[0] ? Math.max(.5, l[1].length * .045) : .05 };
+        });
+        return function (c, sai) {
+            it.forEach(function (o) {
+                digitar(o.lt.c, o.s, fa(c, o.t, o.t + o.dur));
+                o.lt.el.attr('opacity', (c >= o.t ? 1 : 0) * (1 - (sai || 0)));
+            });
+        };
+    }
+    function pt(x, y) { return { x: x, y: y }; }
+    /* pacote ao longo de uma polilinha na janela [a,b] */
+    function anda(el, c, a, b, pts) {
+        var k = fa(c, a, b);
+        el.attr('opacity', k > 0 && k < 1 ? 1 : 0);
+        var p = naPolilinha(pts, eIO(k)); ir(el, p.x, p.y);
+    }
+    function nota(g, x, y, t, o) {
+        o = o || {};
+        return txt(g, { x: x, y: y, a: o.a, s: o.s || 14, w: o.w || 800, c: o.c || COR.marca, t: t });
+    }
+    function vm(g, x, y, nome, sub, cor, w) {
+        caixa(g, x, y, w || 150, 54, { stroke: cor || N(.45), sw: 2.5 });
+        txt(g, { x: x, y: y - 9, s: 13.5, w: 800, c: cor || COR.tinta, t: nome });
+        txt(g, { x: x, y: y + 12, s: 11.5, w: 700, f: MONO, c: COR.suave, t: sub });
+    }
+    var EMBARALHADO = ['#k9$xQ', 'a7&Zp2', '%Lr0!e', 'Vq3*m8'];
+
+    /* ==========================================================
+       1 e 15. CAPA: sessão cifrada entre Ana e Beto
+       ========================================================== */
+    function montarCapa(svg, F) {
+        var g = svg.append('g'), y = F.H * .84, xa = F.W * .3, xb = F.W * .7;
+        var tb = tubo(g, xa + 80, y, xb - 80, y); tb.mostra(1);
+        vm(g, xa, y, 'VM da Ana', '192.168.0.10', N(.45));
+        vm(g, xb, y, 'VM do Beto', '.21 :22', COR.marca);
+        var P = EMBARALHADO.map(function (s, i) { return pacote(g, s, i % 2 ? COR.tinta : COR.marca); });
+        return function (ms) {
+            var t = ms / 1000, c = t % 10;
+            g.attr('opacity', .6 * fa(t, 0, 1));
+            P.forEach(function (p, i) {
+                var s = .6 + i * 2.2, ida = i % 2 === 0;
+                viaja(p, c, s, s + 1.4, ida ? xa + 90 : xb - 90, y, ida ? xb - 90 : xa + 90, y, 0);
+            });
+        };
+    }
+
+    /* ==========================================================
+       2. TELNET ENTREGA A SENHA
+       O mesmo login passa por telnet e por ssh; o tcpdump lê a
+       senha num e só vê embaralhado no outro.
+       Ciclo 14 s, sereno, repouso 10,6 a 13,4 s.
+       ========================================================== */
+    function montarTelnet(svg, F) {
+        var g = svg.append('g'), xa = F.W * .12, xb = F.W * .88;
+        function linha(y, proto, porta, cor) {
+            vm(g, xa, y, 'VM da Ana', proto, N(.45));
+            vm(g, xb, y, 'VM do Beto', porta, cor);
+            g.append('line').attr('x1', xa + 76).attr('x2', xb - 76).attr('y1', y).attr('y2', y).attr('stroke', N(.25)).attr('stroke-width', 3);
+            var cap = g.append('g'), cy = y + F.alturaUtil * .17;
+            cap.append('rect').attr('x', F.W * .3).attr('y', cy - 26).attr('width', F.W * .4).attr('height', 52).attr('rx', 10).attr('fill', N(.05)).attr('stroke', N(.3));
+            txt(cap, { x: F.W * .3 + 10, y: cy - 14, a: 'start', s: 11, w: 700, c: COR.fraco, t: 'tcpdump no meio do caminho' });
+            g.append('line').attr('x1', F.W / 2).attr('x2', F.W / 2).attr('y1', y + 6).attr('y2', cy - 26).attr('stroke', N(.3)).attr('stroke-dasharray', '3 3');
+            return { cap: cap, cy: cy, y: y };
+        }
+        var T = linha(F.vy(.1), 'telnet', ':23', COR.acento), S = linha(F.vy(.56), 'ssh', ':22', COR.marca);
+        var tLido = txt(g, { x: F.W / 2, y: T.cy + 8, s: 16, w: 800, f: MONO, c: COR.acento });
+        var sLido = txt(g, { x: F.W / 2, y: S.cy + 8, s: 16, w: 800, f: MONO, c: COR.marca });
+        var tN = nota(g, F.W * .85, T.cy + 4, 'qualquer um na rede lê', { s: 13, c: COR.acento });
+        var sN = nota(g, F.W * .85, S.cy + 4, 'só Ana e Beto entendem', { s: 13 });
+        var pt1 = pacote(g, 'aluno', COR.acento), pt2 = pacote(g, 'senha123', COR.acento);
+        var ps1 = pacote(g, 'a7&Zp2', COR.marca), ps2 = pacote(g, '%Lr0!e', COR.marca);
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(pt1, c, .8, 2.4, xa + 86, T.y, xb - 86, T.y, 0);
+            viaja(pt2, c, 2.8, 4.4, xa + 86, T.y, xb - 86, T.y, 0);
+            tLido.text(c >= 3.6 ? 'login: aluno   Password: senha123' : c >= 1.6 ? 'login: aluno' : '');
+            tN.attr('opacity', fa(c, 4.4, 4.8));
+            viaja(ps1, c, 5.6, 7.2, xa + 86, S.y, xb - 86, S.y, 0);
+            viaja(ps2, c, 7.6, 9.2, xa + 86, S.y, xb - 86, S.y, 0);
+            sLido.text(c >= 8.4 ? '.a7&Zp2..%Lr0!e..' : c >= 6.4 ? '.a7&Zp2..' : '');
+            sN.attr('opacity', fa(c, 9.4, 9.8));
+        };
+    }
+
+    /* ==========================================================
+       3. CLIENTE ssh, SERVIDOR sshd
+       Ciclo 15 s, sereno, repouso 11,6 a 14,4 s.
+       ========================================================== */
+    function montarCliserv(svg, F) {
+        var g = svg.append('g'), y0 = F.vy(.08), y1 = F.vy(.7);
+        function maq(x0, x1, nome) {
+            g.append('rect').attr('x', x0).attr('y', y0).attr('width', x1 - x0).attr('height', y1 - y0).attr('rx', 16).attr('fill', N(.04)).attr('stroke', N(.35)).attr('stroke-width', 2);
+            txt(g, { x: (x0 + x1) / 2, y: y0 + 20, s: 13, w: 800, c: COR.suave, t: nome });
+        }
+        maq(F.W * .03, F.W * .38, 'VM da Ana · 192.168.0.10'); maq(F.W * .62, F.W * .97, 'VM do Beto · 192.168.0.21');
+        var yP = F.vy(.36), xa = F.W * .22, xb = F.W * .78;
+        txt(g, { x: xa, y: yP - 52, s: 13, w: 700, f: MONO, c: COR.tinta, t: '$ ssh aluno@192.168.0.21' });
+        var cli = socketIcone(g, 'ssh'); ir(cli, xa, yP);
+        var srv = socketIcone(g, 'sshd'); ir(srv, xb, yP);
+        g.append('rect').attr('x', F.W * .62 - 9).attr('y', yP - 16).attr('width', 18).attr('height', 32).attr('rx', 4).attr('fill', COR.marca);
+        txt(g, { x: F.W * .62 + 14, y: yP - 30, a: 'start', s: 13, w: 800, f: MONO, c: COR.marca, t: ':22' });
+        var tb = tubo(g, xa + 62, yP, F.W * .62 - 10, yP);
+        var etapa = txt(g, { x: F.W / 2, y: yP - 30, s: 13, w: 800, c: COR.acento });
+        var bash = socketIcone(g, 'bash do Beto'), yB = F.vy(.56); bash.select('rect').attr('x', -70).attr('width', 140);
+        var cmd = pacote(g, 'ls', COR.marca), res = pacote(g, 'Documentos  notas.txt', COR.tinta);
+        var N1 = [[F.W * .205, 'ssh: o cliente, onde você digita'], [F.W * .795, 'sshd: o servidor, ouvindo na 22']];
+        var ns = N1.map(function (n) { return nota(g, n[0], F.vy(.78), n[1], { s: 14 }); });
+        var n3 = nota(g, F.W / 2, F.vy(.92), 'depois do login, seus comandos rodam num bash da máquina do Beto', { s: 15, c: COR.tinta });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            tb.mostra(eIO(fa(c, 1.0, 1.8)));
+            etapa.text(c >= 4.4 ? 'sessão cifrada' : c >= 3.2 ? 'login' : c >= 1.8 ? 'troca de chaves' : '');
+            var kb = eO(fa(c, 4.6, 5.6)); ir(bash, xb, lp(yP, yB, kb)); bash.attr('opacity', fa(c, 4.6, 4.9));
+            viaja(cmd, c, 6.2, 7.4, xa + 70, yP, xb - 70, yP, 16);
+            viaja(res, c, 8.0, 9.2, xb - 70, yP, xa + 70, yP, -16);
+            ns.forEach(function (n, i) { n.attr('opacity', fa(c, .4 + i * .6, .8 + i * .6)); });
+            n3.attr('opacity', fa(c, 9.6, 10.0));
+        };
+    }
+
+    /* ==========================================================
+       4. INSTALAR E CONFERIR
+       Ciclo 14 s, sereno, repouso 10,4 a 13,4 s.
+       ========================================================== */
+    function montarInstalar(svg, F) {
+        var g = svg.append('g'), w = F.W * .58;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · VM do Beto', [
+            ['$ ', 'sudo apt install openssh-server', .4],
+            ['', 'Configurando openssh-server ...', 2.2, COR.suave],
+            ['$ ', 'systemctl status ssh', 3.0],
+            ['', '● ssh.service - OpenBSD Secure Shell server', 4.0],
+            ['', '  TriggeredBy: ● ssh.socket', 4.05, COR.suave],
+            ['', '       Active: active (running)', 4.1, COR.marca],
+            ['$ ', 'ss -tln | grep :22', 5.6],
+            ['', 'LISTEN  0  4096   0.0.0.0:22   0.0.0.0:*', 6.6, COR.marca],
+            ['', 'LISTEN  0  4096      [::]:22      [::]:*', 6.65, COR.marca]], 13);
+        var xr = F.W * .8, y = F.vy(.18);
+        vm(g, xr, y, 'VM do Beto', '192.168.0.21', COR.marca, 170);
+        var porta = g.append('rect').attr('x', xr - 94).attr('y', y - 14).attr('width', 18).attr('height', 28).attr('rx', 4).attr('fill', N(.15));
+        txt(g, { x: xr - 100, y: y + 1, a: 'end', s: 13, w: 800, f: MONO, c: COR.marca, t: ':22' });
+        var listen = chip(g, xr, y + 56, 110, 'LISTEN', COR.marca);
+        var cx = F.W * .8, cw = F.W * .37;
+        caixa(g, cx, F.vy(.66), cw, F.vy(.5) - F.vy(0), { fill: N(.03), stroke: N(.25) });
+        var NT = ['ssh.socket: o systemd segura', 'a porta 22 e liga o sshd', 'quando chega alguém', '', 'por isso "stop ssh" nem sempre', 'fecha a porta: pare também', 'o ssh.socket'];
+        var nts = NT.map(function (s, i) { return txt(g, { x: cx - cw / 2 + 16, y: F.vy(.5) + i * 21, a: 'start', s: 13, w: i < 3 ? 700 : 600, c: i < 3 ? COR.tinta : COR.suave, t: s }); });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            porta.attr('fill', c >= 2.2 ? COR.marca : N(.15));
+            listen.attr('opacity', fa(c, 6.6, 7.0));
+            nts.forEach(function (n, i) { n.attr('opacity', fa(c, 7.6 + (i > 3 ? .8 : 0), 8.0 + (i > 3 ? .8 : 0))); });
+        };
+    }
+
+    /* ==========================================================
+       5. PRIMEIRO ACESSO: A IMPRESSÃO DIGITAL
+       Ciclo 15 s, sereno, repouso 11,4 a 14,4 s.
+       ========================================================== */
+    function montarKnown(svg, F) {
+        var g = svg.append('g'), w = F.W * .6;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · VM da Ana', [
+            ['$ ', 'ssh aluno@192.168.0.21', .4],
+            ['', "The authenticity of host '192.168.0.21' can't be established.", 1.6, COR.suave],
+            ['', 'ED25519 key fingerprint is SHA256:Qx7c...k2Lw', 1.65, COR.acento],
+            ['', 'Are you sure you want to continue connecting (yes/no)? yes', 2.4],
+            ['', "Warning: Permanently added '192.168.0.21' to the list of known hosts.", 3.4, COR.suave],
+            ['', '', 4],
+            ['$ ', 'ssh aluno@192.168.0.21', 6.6],
+            ['', '@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @', 7.8, COR.acento],
+            ['', 'Host key verification failed.', 7.85, COR.acento],
+            ['$ ', 'ssh-keygen -R 192.168.0.21', 9.4]], 11.5);
+        var xr = F.W * .81, cw = F.W * .33, yK = F.vy(.12);
+        caixa(g, xr, yK + 34, cw, 100, { fill: N(.03), stroke: N(.3) });
+        txt(g, { x: xr - cw / 2 + 12, y: yK, a: 'start', s: 12.5, w: 800, f: MONO, c: COR.suave, t: '~/.ssh/known_hosts' });
+        var lin = txt(g, { x: xr - cw / 2 + 12, y: yK + 40, a: 'start', s: 12, w: 700, f: MONO, c: COR.marca, t: '192.168.0.21 ssh-ed25519 AAAA...' });
+        var risco = g.append('line').attr('x1', xr - cw / 2 + 10).attr('y1', yK + 40).attr('y2', yK + 40).attr('stroke', COR.acento).attr('stroke-width', 2.5);
+        var yB = F.vy(.5);
+        vm(g, xr, yB, 'VM do Beto', '.21 :22', COR.marca, 170);
+        var reinst = chip(g, xr, yB + 54, 210, 'reinstalada: chave nova', COR.acento, 12);
+        var xis = txt(g, { x: xr, y: F.vy(.3), s: 26, w: 800, c: COR.acento, t: '≠' });
+        var n = g.append('g');
+        txt(n, { x: xr, y: F.vy(.8), s: 13.5, w: 800, c: COR.marca, t: 'o aviso protege contra quem' });
+        txt(n, { x: xr, y: F.vy(.86), s: 13.5, w: 800, c: COR.marca, t: 'finge ser o Beto' });
+        txt(n, { x: xr, y: F.vy(.94), s: 12.5, w: 600, c: COR.suave, t: 'se foi só reinstalação, apague a linha antiga' });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            lin.attr('opacity', fa(c, 3.4, 3.8) * (1 - fa(c, 10.4, 10.8)));
+            risco.attr('x2', lp(xr - cw / 2 + 10, xr + cw / 2 - 10, eO(fa(c, 10.0, 10.4)))).attr('opacity', c >= 10 ? 1 - fa(c, 10.4, 10.8) : 0);
+            reinst.attr('opacity', fa(c, 5.6, 6.0));
+            xis.attr('opacity', fa(c, 7.8, 8.1) * (1 - fa(c, 10.4, 10.8)));
+            n.attr('opacity', fa(c, 8.4, 8.8));
+        };
+    }
+
+    /* ==========================================================
+       6. SENHA OU CHAVE?
+       A pública é copiada para os servidores; a privada fica.
+       Quem só tem a pública não entra.
+       Ciclo 14 s, sereno, repouso 11 a 13,4 s.
+       ========================================================== */
+    function cadeado(g, cor) {
+        var c = g.append('g');
+        c.append('path').attr('d', 'M-8,-4 v-6 a8,8 0 0 1 16,0 v6').attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 3);
+        c.append('rect').attr('x', -12).attr('y', -5).attr('width', 24).attr('height', 18).attr('rx', 4).attr('fill', cor);
+        return c;
+    }
+    function chave(g, cor) {
+        var c = g.append('g');
+        c.append('circle').attr('cx', -10).attr('r', 8).attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 3.5);
+        c.append('path').attr('d', 'M-2,0 H16 M10,0 v6 M15,0 v5').attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 3.5);
+        return c;
+    }
+    function montarPar(svg, F) {
+        var g = svg.append('g'), xa = F.W * .2, ya = F.vy(.42);
+        g.append('rect').attr('x', xa - 130).attr('y', ya - 110).attr('width', 260).attr('height', 220).attr('rx', 16).attr('fill', N(.04)).attr('stroke', N(.35)).attr('stroke-width', 2);
+        txt(g, { x: xa, y: ya - 90, s: 13.5, w: 800, c: COR.tinta, t: 'VM da Ana · ~/.ssh' });
+        var kp = chave(g, COR.acento); ir(kp, xa - 70, ya - 30);
+        txt(g, { x: xa - 44, y: ya - 30, a: 'start', s: 12.5, w: 800, f: MONO, c: COR.acento, t: 'id_ed25519' });
+        txt(g, { x: xa - 44, y: ya - 12, a: 'start', s: 11.5, w: 600, c: COR.suave, t: 'privada: não sai daqui' });
+        var cp0 = cadeado(g, COR.marca); ir(cp0, xa - 70, ya + 40);
+        txt(g, { x: xa - 44, y: ya + 40, a: 'start', s: 12.5, w: 800, f: MONO, c: COR.marca, t: 'id_ed25519.pub' });
+        txt(g, { x: xa - 44, y: ya + 58, a: 'start', s: 11.5, w: 600, c: COR.suave, t: 'pública: pode copiar' });
+        var SV = [['VM do Beto', F.vy(.14)], ['VM do Caio', F.vy(.6)]], xs = F.W * .78;
+        var sv = SV.map(function (s) {
+            vm(g, xs, s[1], s[0], 'authorized_keys', N(.45), 180);
+            var c = cadeado(g, COR.marca); c.attr('opacity', 0);
+            return { y: s[1], c: c };
+        });
+        var ladrao = g.append('g');
+        caixa(ladrao, F.W * .5, F.vy(.9), 200, 44, { stroke: COR.acento });
+        txt(ladrao, { x: F.W * .5, y: F.vy(.9) + 1, s: 13, w: 800, c: COR.acento, t: 'outro, só com a .pub' });
+        var tenta = cadeado(g, COR.acento), nao = txt(g, { x: xs - 130, y: F.vy(.66), s: 24, w: 800, c: COR.acento, t: '×' });
+        var entra = chave(g, COR.acento);
+        var n1 = nota(g, F.W / 2, F.vy(.04), 'a pública fica no servidor; só quem tem a privada entra', { s: 15 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            sv.forEach(function (s, i) {
+                var a = 1.2 + i * 1.8, k = fa(c, a, a + 1.4), e = eIO(k);
+                s.c.attr('opacity', c >= a ? 1 : 0);
+                ir(s.c, lp(xa - 70, xs - 110, e), lp(ya + 40, s.y, e) - Math.sin(Math.PI * e) * 30);
+            });
+            /* Ana entra no Beto com a privada */
+            viaja(entra, c, 5.6, 6.8, xa - 40, ya - 30, xs - 110, SV[0][1], 30);
+            /* outro tenta com a pública e para na porta */
+            var kt = fa(c, 7.6, 8.8);
+            tenta.attr('opacity', kt > 0 ? 1 - fa(c, 10.4, 10.8) : 0); ir(tenta, lp(F.W * .5, xs - 150, eO(kt)), lp(F.vy(.84), F.vy(.66), eO(kt)));
+            nao.attr('opacity', fa(c, 8.8, 9.0) * (1 - fa(c, 10.4, 10.8)));
+            ladrao.attr('opacity', fa(c, 7.2, 7.6) * (1 - fa(c, 10.4, 10.8)));
+            n1.attr('opacity', fa(c, 9.4, 9.8));
+        };
+    }
+
+    /* ==========================================================
+       7. ssh-keygen E ssh-copy-id
+       Ciclo 15 s, sereno, repouso 11 a 14,4 s.
+       ========================================================== */
+    function montarKeygen(svg, F) {
+        var g = svg.append('g'), w = F.W * .6;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · VM da Ana', [
+            ['$ ', 'ssh-keygen', .4],
+            ['', 'Generating public/private ed25519 key pair.', 1.2, COR.suave],
+            ['', 'Enter file in which to save the key (/home/aluno/.ssh/id_ed25519):', 1.6, COR.suave],
+            ['', 'Enter passphrase (empty for no passphrase):', 2.4, COR.suave],
+            ['', 'Your public key has been saved in /home/aluno/.ssh/id_ed25519.pub', 3.2, COR.marca],
+            ['$ ', 'ssh-copy-id aluno@192.168.0.21', 4.4],
+            ['', "aluno@192.168.0.21's password:", 5.8, COR.suave],
+            ['', 'Number of key(s) added: 1', 7.0, COR.marca],
+            ['$ ', 'ssh aluno@192.168.0.21', 8.2],
+            ['aluno@vm-beto:~$ ', '', 9.6]], 11.5);
+        var xr = F.W * .81, cw = F.W * .34;
+        function pasta(y, nome, h) {
+            g.append('rect').attr('x', xr - cw / 2).attr('y', y).attr('width', cw).attr('height', h).attr('rx', 12).attr('fill', N(.04)).attr('stroke', N(.4)).attr('stroke-width', 2);
+            txt(g, { x: xr - cw / 2 + 12, y: y + 18, a: 'start', s: 12.5, w: 800, c: COR.suave, t: nome });
+        }
+        pasta(F.vy(0), 'VM da Ana · ~/.ssh/', F.vy(.32) - F.vy(0));
+        pasta(F.vy(.5), 'VM do Beto · ~/.ssh/', F.vy(.82) - F.vy(.5));
+        var f1 = txt(g, { x: xr - cw / 2 + 16, y: F.vy(.15), a: 'start', s: 13, w: 800, f: MONO, c: COR.acento, t: 'id_ed25519' });
+        var f2 = txt(g, { x: xr - cw / 2 + 16, y: F.vy(.24), a: 'start', s: 13, w: 800, f: MONO, c: COR.marca, t: 'id_ed25519.pub' });
+        txt(g, { x: xr - cw / 2 + 16, y: F.vy(.62), a: 'start', s: 13, w: 800, f: MONO, c: COR.tinta, t: 'authorized_keys' });
+        var ak = txt(g, { x: xr - cw / 2 + 16, y: F.vy(.71), a: 'start', s: 11.5, w: 700, f: MONO, c: COR.marca, t: 'ssh-ed25519 AAAA... aluno@vm-ana' });
+        var pub = pacote(g, '.pub', COR.marca);
+        var ok = chip(g, xr, F.vy(.93), 180, 'entrou sem senha', COR.marca, 13);
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c, sai);
+            f1.attr('opacity', fa(c, 3.2, 3.5)); f2.attr('opacity', fa(c, 3.3, 3.6));
+            viaja(pub, c, 6.0, 7.0, xr, F.vy(.28), xr, F.vy(.66), 0);
+            ak.attr('opacity', fa(c, 7.0, 7.3));
+            ok.attr('opacity', fa(c, 9.8, 10.2));
+        };
+    }
+
+    /* ==========================================================
+       8. COMO A CHAVE PROVA QUEM É VOCÊ
+       Ciclo 15 s, sereno, repouso 11 a 14,4 s.
+       ========================================================== */
+    function montarDesafio(svg, F) {
+        var g = svg.append('g'), xa = F.W * .22, xb = F.W * .78, y0 = F.vy(.2), y1 = F.vy(.84);
+        vm(g, xa, F.vy(.06), 'Ana (cliente)', 'tem a privada', N(.45), 200);
+        vm(g, xb, F.vy(.06), 'Beto (sshd)', 'tem a pública', COR.marca, 200);
+        [xa, xb].forEach(function (x) { g.append('line').attr('x1', x).attr('x2', x).attr('y1', y0 - 10).attr('y2', y1).attr('stroke', N(.3)).attr('stroke-width', 2).attr('stroke-dasharray', '4 4'); });
+        var M = [['quero entrar com esta chave pública', xa, xb, .24], ['assine este desafio: 7f3a91…', xb, xa, .4], ['assinatura feita com a privada', xa, xb, .6]];
+        var setas = M.map(function (m) {
+            var ya = F.vy(m[3]), yb = ya + F.alturaUtil * .08;
+            var l = g.append('line').attr('x1', m[1]).attr('y1', ya).attr('stroke', COR.acento).attr('stroke-width', 2.5);
+            var r = txt(g, { x: (xa + xb) / 2, y: (ya + yb) / 2 - 14, s: 14, w: 800, c: COR.acento, t: m[0] });
+            return { l: l, r: r, x0: m[1], x1: m[2], ya: ya, yb: yb };
+        });
+        var ass = chave(g, COR.acento), assT = txt(g, { x: xa - 64, y: F.vy(.52), a: 'end', s: 12.5, w: 700, c: COR.acento, t: 'assina aqui' });
+        var conf = txt(g, { x: xb + 16, y: F.vy(.75), a: 'start', s: 13, w: 800, c: COR.marca, t: 'confere com a pública: entra ✓' });
+        var n = nota(g, F.W / 2, F.vy(.95), 'a chave privada nunca viaja: só a assinatura passa pela rede', { s: 15 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            var T0 = [.6, 2.6, 5.6];
+            setas.forEach(function (s, i) {
+                var a = T0[i], k = eIO(fa(c, a, a + 1.2));
+                s.l.attr('x2', lp(s.x0, s.x1, k)).attr('y2', lp(s.ya, s.yb, k)).attr('opacity', c >= a ? 1 : 0);
+                s.r.attr('opacity', fa(c, a + .6, a + 1.0));
+            });
+            var ka = Math.sin(Math.PI * fa(c, 4.0, 5.4));
+            ir(ass, xa - 40, F.vy(.52), 1 + .25 * ka); ass.attr('opacity', fa(c, 4.0, 4.3)); assT.attr('opacity', fa(c, 4.0, 4.3));
+            conf.attr('opacity', fa(c, 7.2, 7.6));
+            n.attr('opacity', fa(c, 8.4, 8.8));
+        };
+    }
+
+    /* ==========================================================
+       9. UM COMANDO, SEM ABRIR SESSÃO
+       Ciclo 12 s, sereno, repouso 8,4 a 11,4 s.
+       ========================================================== */
+    function montarRemoto(svg, F) {
+        var g = svg.append('g'), w = F.W * .6;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(.7) - F.vy(0), 'terminal · VM da Ana', [
+            ['aluno@vm-ana:~$ ', "ssh aluno@192.168.0.21 'df -h /'", .4],
+            ['', 'Sist. Arq.  Tam.  Usado  Disp.  Uso%  Montado em', 2.6, COR.suave],
+            ['', '/dev/sda2    25G   8,1G    16G   34%  /', 2.65],
+            ['aluno@vm-ana:~$ ', "ssh aluno@192.168.0.21 'systemctl is-active ssh'", 3.6],
+            ['', 'active', 5.8, COR.marca],
+            ['aluno@vm-ana:~$ ', '', 6.4]], 12.5);
+        var xa = F.W * .72, xb = F.W * .92, y = F.vy(.2);
+        vm(g, xa, y, 'Ana', '.10', N(.45), 110); vm(g, xb, y, 'Beto', '.21 :22', COR.marca, 110);
+        var tb = tubo(g, xa + 56, y, xb - 56, y);
+        var c1 = pacote(g, 'df -h /', COR.marca), r1 = pacote(g, 'resultado', COR.tinta);
+        var c2 = pacote(g, 'is-active', COR.marca), r2 = pacote(g, 'active', COR.tinta);
+        var roda = chip(g, xb, y + 58, 100, 'roda aqui', COR.acento, 12);
+        var n = g.append('g');
+        txt(n, { x: F.W * .82, y: F.vy(.5), s: 14, w: 800, c: COR.marca, t: 'abre, roda, devolve e fecha' });
+        txt(n, { x: F.W * .82, y: F.vy(.57), s: 13, w: 600, c: COR.suave, t: 'o prompt continua o da Ana' });
+        var bom = nota(g, F.W / 2, F.vy(.86), 'bom para conferir várias VMs sem entrar em cada uma', { s: 15, c: COR.tinta });
+        return function (ms) {
+            var t = ms / 1000, c = t % 12, sai = fa(c, 11.4, 11.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            tb.mostra(Math.max(eIO(fa(c, 1.2, 1.5)) * (1 - fa(c, 2.6, 2.9)), eIO(fa(c, 4.4, 4.7)) * (1 - fa(c, 5.8, 6.1))));
+            viaja(c1, c, 1.4, 1.9, xa + 60, y - 22, xb - 60, y - 22, 0); viaja(r1, c, 2.1, 2.6, xb - 60, y + 22, xa + 60, y + 22, 0);
+            viaja(c2, c, 4.6, 5.1, xa + 60, y - 22, xb - 60, y - 22, 0); viaja(r2, c, 5.3, 5.8, xb - 60, y + 22, xa + 60, y + 22, 0);
+            roda.attr('opacity', Math.max(Math.sin(Math.PI * fa(c, 1.9, 2.3)), Math.sin(Math.PI * fa(c, 5.1, 5.5))));
+            n.attr('opacity', fa(c, 6.6, 7.0)); bom.attr('opacity', fa(c, 7.4, 7.8));
+        };
+    }
+
+    /* ==========================================================
+       10. scp: COPIAR ENTRE MÁQUINAS
+       Ciclo 13 s, sereno, repouso 9,8 a 12,4 s.
+       ========================================================== */
+    function montarScp(svg, F) {
+        var g = svg.append('g'), w = F.W * .97;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(.44) - F.vy(0), 'terminal · VM da Ana', [
+            ['$ ', 'scp aviso.txt aluno@192.168.0.21:~/', .4],
+            ['', 'aviso.txt                     100%   64    12.1KB/s   00:00', 2.2, COR.suave],
+            ['$ ', 'scp aluno@192.168.0.21:~/notas.txt .', 3.4],
+            ['', 'notas.txt                     100%  210    40.2KB/s   00:00', 5.2, COR.suave],
+            ['$ ', 'scp -r projeto aluno@192.168.0.21:~/', 6.4]], 12.5);
+        function pasta(x0, x1, nome) {
+            g.append('rect').attr('x', x0).attr('y', F.vy(.5)).attr('width', x1 - x0).attr('height', F.vy(.84) - F.vy(.5)).attr('rx', 12).attr('fill', N(.04)).attr('stroke', N(.4)).attr('stroke-width', 2);
+            txt(g, { x: x0 + 12, y: F.vy(.5) + 18, a: 'start', s: 13, w: 800, c: COR.suave, t: nome });
+        }
+        pasta(F.W * .03, F.W * .42, 'VM da Ana · ~'); pasta(F.W * .58, F.W * .97, 'VM do Beto · ~');
+        var y1 = F.vy(.64), y2 = F.vy(.76);
+        var av = chip(g, 0, 0, 120, 'aviso.txt', COR.tinta, 12), no = chip(g, 0, 0, 120, 'notas.txt', COR.tinta, 12), pr = chip(g, 0, 0, 120, 'projeto/', COR.marca, 12);
+        var n = nota(g, F.W / 2, F.vy(.94), 'scp ORIGEM DESTINO · máquina remota = usuario@ip:caminho', { s: 15 });
+        function mover(el, c, a, b, x0, y0, x1, y1) { var k = eIO(fa(c, a, b)); ir(el, lp(x0, x1, k), lp(y0, y1, k) - Math.sin(Math.PI * k) * 40); }
+        return function (ms) {
+            var t = ms / 1000, c = t % 13, sai = fa(c, 12.4, 12.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            mover(av, c, 1.4, 2.4, F.W * .12, y1, F.W * .67, y1);
+            mover(no, c, 4.2, 5.2, F.W * .85, y2, F.W * .3, y2);
+            mover(pr, c, 7.2, 8.4, F.W * .12, y2, F.W * .67, y2);
+            n.attr('opacity', fa(c, 8.8, 9.2));
+        };
+    }
+
+    /* ==========================================================
+       11. CONFIGURAR O SERVIDOR
+       Banner e turma.conf escritos no editor, copiados com sudo,
+       testados com sshd -t e aplicados com restart.
+       Ciclo 16 s, sereno, repouso 12,8 a 15,4 s.
+       ========================================================== */
+    function montarConfig(svg, F) {
+        var g = svg.append('g'), ex0 = F.W * .015, ew = F.W * .46, ey0 = F.vy(0), eh = F.vy(.6) - F.vy(0);
+        g.append('rect').attr('x', ex0).attr('y', ey0).attr('width', ew).attr('height', eh).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 2);
+        g.append('rect').attr('x', ex0).attr('y', ey0).attr('width', ew).attr('height', 34).attr('rx', 12).attr('fill', N(.08));
+        var tit = txt(g, { x: ex0 + 14, y: ey0 + 17, a: 'start', s: 12.5, w: 800, c: COR.tinta });
+        txt(g, { x: ex0 + ew - 14, y: ey0 + 17, a: 'end', s: 11.5, w: 600, c: COR.fraco, t: 'Editor de Texto' });
+        var A = [['banner.txt', ['*** VM do Beto · Redes II ***', 'Acesso só para a turma.']],
+                 ['turma.conf', ['Banner /etc/ssh/banner.txt', '# PasswordAuthentication no']]];
+        var lin = [0, 1].map(function (i) { return txt(g, { x: ex0 + 20, y: ey0 + 64 + i * 30, a: 'start', s: 14, w: 700, f: MONO, c: COR.tinta }); });
+        var ses = sessao(g, F.W * .5, F.vy(0), F.W * .485, eh, 'terminal · VM do Beto', [
+            ['$ ', 'sudo cp banner.txt /etc/ssh/', 5.6],
+            ['$ ', 'sudo cp turma.conf /etc/ssh/sshd_config.d/', 6.8],
+            ['$ ', 'sudo sshd -t', 8.4],
+            ['', '(sem saída: configuração válida)', 9.2, COR.suave],
+            ['$ ', 'sudo systemctl restart ssh', 10.0]], 12);
+        var yL = F.vy(.82);
+        terminal(g, F.W * .2, yL - 50, F.W * .6, 100, 'VM da Ana');
+        var l1 = linhaTerm(g, F.W * .22, yL - 8, 12.5); l1.p.text('$ '); l1.c.text('ssh aluno@192.168.0.21');
+        var l2 = linhaTerm(g, F.W * .22, yL + 16, 12.5); l2.c.text('*** VM do Beto · Redes II ***').attr('fill', COR.marca);
+        var n = nota(g, F.W * .5, F.vy(.98), 'sshd -t antes do restart: um erro de digitação derruba o acesso', { s: 13, c: COR.acento });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            var f = c < 2.8 ? 0 : 1, a = A[f], s0 = f ? 2.8 : .4;
+            tit.text(a[0] + ' · ~/Documentos');
+            a[1].forEach(function (s, i) { digitar(lin[i], s, fa(c, s0 + i * 1.1, s0 + .9 + i * 1.1)); lin[i].attr('fill', s.charAt(0) === '#' ? COR.suave : COR.tinta); });
+            ses(c);
+            l1.el.attr('opacity', fa(c, 11.2, 11.4)); l2.el.attr('opacity', fa(c, 12.0, 12.3));
+            n.attr('opacity', fa(c, 9.0, 9.4));
+        };
+    }
+
+    /* ==========================================================
+       12. QUEM ENTROU NA MINHA MÁQUINA?
+       Ciclo 14 s, sereno, repouso 9,4 a 13,4 s.
+       ========================================================== */
+    function montarQuem(svg, F) {
+        var g = svg.append('g');
+        var ses = sessao(g, F.W * .015, F.vy(0), F.W * .97, F.vy(.56) - F.vy(0), 'terminal · VM do Beto', [
+            ['$ ', 'journalctl -u ssh --since today', .4],
+            ['', 'dez 17 10:02:11 vm-beto sshd[1502]: Accepted password for aluno from 192.168.0.10 port 52344 ssh2', 1.8, COR.marca],
+            ['', 'dez 17 10:20:40 vm-beto sshd[1730]: Failed password for aluno from 192.168.0.22 port 41022 ssh2', 2.4, COR.acento],
+            ['', 'dez 17 10:31:05 vm-beto sshd[1811]: Accepted publickey for aluno from 192.168.0.10 port 52390 ssh2', 3.0, COR.marca],
+            ['$ ', 'who', 4.6],
+            ['', 'aluno    pts/1    2026-12-17 10:31 (192.168.0.10)', 5.4]], 12);
+        var EXP = [['Accepted password', 'entrou com senha'], ['Failed password', 'senha errada: alguém tentando?'], ['Accepted publickey', 'entrou com chave'], ['who', 'quem está logado agora']];
+        var chips = EXP.map(function (e, i) {
+            var x = F.W * (.14 + i * .24), cg = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.76) + ')');
+            cg.append('rect').attr('x', -F.W * .11).attr('y', -26).attr('width', F.W * .22).attr('height', 52).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', i === 1 ? COR.acento : COR.marca).attr('stroke-width', 2);
+            txt(cg, { y: -9, s: 13, w: 800, f: MONO, c: i === 1 ? COR.acento : COR.marca, t: e[0] });
+            txt(cg, { y: 12, s: 12, w: 600, c: COR.tinta, t: e[1] });
+            return cg;
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            chips.forEach(function (ch, i) { ch.attr('opacity', fa(c, 6.4 + i * .7, 6.8 + i * .7)); });
+        };
+    }
+
+    /* ==========================================================
+       13. TÚNEL: A PORTA DO COLEGA AQUI
+       O nc da Ana fala com localhost:5000; o ssh leva pela 22 até
+       o chat que só escuta no localhost do Beto.
+       Ciclo 15 s, sereno, repouso 11,6 a 14,4 s.
+       ========================================================== */
+    function montarTunel(svg, F) {
+        var g = svg.append('g'), w2 = F.W * .475, hT = F.vy(.34) - F.vy(0);
+        var s1 = sessao(g, F.W * .015, F.vy(0), w2, hT, 'Ana · terminal 1', [['$ ', 'ssh -L 5000:localhost:5000 aluno@192.168.0.21', .4]], 12.5);
+        var s2 = sessao(g, F.W * .51, F.vy(0), w2, hT, 'Ana · terminal 2', [['$ ', 'nc localhost 5000', 3.6], ['', 'ENTRAR:Ana', 4.8], ['', 'OK:Ana', 7.8, COR.marca]], 12.5);
+        var y0 = F.vy(.44), y1 = F.vy(.86), yP = (y0 + y1) / 2;
+        function maq(x0, x1, nome) {
+            g.append('rect').attr('x', x0).attr('y', y0).attr('width', x1 - x0).attr('height', y1 - y0).attr('rx', 16).attr('fill', N(.04)).attr('stroke', N(.35)).attr('stroke-width', 2);
+            txt(g, { x: x0 + 14, y: y0 + 18, a: 'start', s: 12.5, w: 800, c: COR.suave, t: nome });
+        }
+        maq(F.W * .03, F.W * .4, 'VM da Ana'); maq(F.W * .6, F.W * .97, 'VM do Beto');
+        var nc = socketIcone(g, 'nc'); ir(nc, F.W * .12, yP);
+        var lp5 = chip(g, F.W * .3, yP, 120, 'ssh :5000', COR.marca, 12);
+        var sshd = chip(g, F.W * .7, yP, 100, 'sshd :22', COR.marca, 12);
+        var chat = chip(g, F.W * .87, yP, 130, 'chat 127.0.0.1:5000', COR.acento, 11);
+        chat.select('rect').attr('x', -75).attr('width', 150);
+        var tb = tubo(g, F.W * .3 + 60, yP, F.W * .7 - 50, yP);
+        txt(g, { x: F.W / 2, y: yP - 22, s: 12, w: 800, c: COR.marca, t: 'túnel cifrado · porta 22' });
+        var P = [pt(F.W * .12 + 60, yP), pt(F.W * .3 - 60, yP), pt(F.W * .3 + 60, yP), pt(F.W * .7 - 50, yP), pt(F.W * .7 + 50, yP), pt(F.W * .87 - 75, yP)];
+        var ida = pacote(g, 'ENTRAR:Ana', COR.marca), volta = pacote(g, 'OK:Ana', COR.tinta);
+        var n = nota(g, F.W / 2, F.vy(.95), '-L porta_local:destino:porta_destino · o destino é visto de dentro do Beto', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            s1(c); s2(c);
+            tb.mostra(eIO(fa(c, 2.2, 3.0)));
+            lp5.attr('opacity', fa(c, 2.6, 3.0));
+            anda(ida, c, 5.2, 7.0, P);
+            anda(volta, c, 7.0, 7.8, P.slice().reverse());
+            n.attr('opacity', fa(c, 8.6, 9.0));
+        };
+    }
+
+    /* ==========================================================
+       14. OS ERROS QUE VÃO APARECER
+       Ciclo 17 s, sereno, repouso 16 a 16,4 s.
+       ========================================================== */
+    function montarErros(svg, F) {
+        var g = svg.append('g');
+        var E = [['Connection refused', 'o IP responde, mas ninguém na 22', 'instale ou ligue o ssh', 'RST'],
+                 ['Connection timed out', 'ninguém responde nesse IP', 'confira o IP e se a VM está ligada', ''],
+                 ['Permission denied (publickey,password)', 'usuário ou senha errados', 'confira o usuário antes do @', 'negado'],
+                 ['REMOTE HOST IDENTIFICATION HAS CHANGED', 'a chave do servidor mudou', 'reinstalou? ssh-keygen -R ip', 'chave nova']];
+        var cw = F.W * .47, chh = (F.vy(1) - F.vy(0)) / 2 - 8;
+        var cards = E.map(function (e, i) {
+            var cx = F.W * (i % 2 ? .75 : .25), cy = F.vy(0) + chh / 2 + Math.floor(i / 2) * (chh + 16), o = { g: g.append('g') };
+            o.r = o.g.append('rect').attr('x', cx - cw / 2).attr('y', cy - chh / 2).attr('width', cw).attr('height', chh).attr('rx', 14).attr('fill', N(.03)).attr('stroke', N(.25)).attr('stroke-width', 2);
+            txt(o.g, { x: cx, y: cy - chh / 2 + 24, s: e[0].length > 30 ? 12.5 : 14.5, w: 800, f: MONO, c: COR.acento, t: e[0] });
+            var ya = cy - 6, xa = cx - cw * .3, xb = cx + cw * .3;
+            caixa(o.g, xa, ya, 70, 34, { stroke: N(.45) }); txt(o.g, { x: xa, y: ya + 1, s: 12, w: 800, c: COR.tinta, t: 'Ana' });
+            caixa(o.g, xb, ya, 70, 34, { stroke: N(.45) }); txt(o.g, { x: xb, y: ya + 1, s: 12, w: 800, f: MONO, c: COR.tinta, t: i === 1 ? '.99' : '.21' });
+            txt(o.g, { x: cx, y: cy + chh / 2 - 46, s: 13, w: 700, c: COR.tinta, t: e[1] });
+            o.sol = txt(o.g, { x: cx, y: cy + chh / 2 - 22, s: 13, w: 800, c: COR.marca, t: e[2] });
+            o.ida = pacote(g, 'ssh', COR.tinta); o.vol = e[3] ? pacote(g, e[3], COR.acento) : null;
+            o.esp = i === 1 ? txt(g, { x: cx, y: ya - 24, s: 13, w: 800, c: COR.acento, t: 'esperando… sem resposta' }) : null;
+            o.xa = xa; o.xb = xb; o.ya = ya;
+            return o;
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 17, sai = fa(c, 16.4, 16.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            cards.forEach(function (o, i) {
+                var s = .4 + i * 4, on = Math.sin(Math.PI * fa(c, s, s + 4));
+                o.r.attr('stroke', on > .2 ? COR.marca : N(.25)).attr('stroke-width', 2 + on);
+                o.g.attr('opacity', .4 + .6 * fa(c, s, s + .5));
+                viaja(o.ida, c, s + .4, s + 1.4, o.xa + 40, o.ya, o.xb - 40, o.ya, 14);
+                if (o.vol) viaja(o.vol, c, s + 1.6, s + 2.6, o.xb - 40, o.ya, o.xa + 40, o.ya, -14);
+                if (o.esp) o.esp.attr('opacity', fa(c, s + 1.6, s + 2.0) * (.5 + .5 * Math.sin(t * 3)) * (1 - fa(c, s + 3.6, s + 4)));
+                o.sol.attr('opacity', fa(c, s + 2.8, s + 3.2));
+            });
+        };
+    }
+
+    /* ==========================================================
+       15. ENCERRAMENTO: entrar sem senha
+       ========================================================== */
+    function montarFim(svg, F) {
+        var fundo = montarCapa(svg, F);
+        var IT = ['ssh-keygen', 'ssh-copy-id', 'sem senha', 'scp ida e volta', 'banner', 'journalctl'], passo = F.W * .9 / IT.length, yc = F.H * .7;
+        var chips = IT.map(function (n, i) {
+            var c = svg.append('g').attr('transform', 'translate(' + (F.W * .05 + passo * (i + .5)) + ',' + yc + ')');
+            var fd = c.append('rect').attr('x', -passo / 2 + 5).attr('y', -18).attr('width', passo - 10).attr('height', 36).attr('rx', 18).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 1.5);
+            var ok = c.append('circle').attr('cx', -passo / 2 + 22).attr('r', 9).attr('fill', COR.marca);
+            var tq = c.append('path').attr('d', 'M' + (-passo / 2 + 17.5) + ',0 l3.5,3.5 l6,-7').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2.2);
+            txt(c, { x: 12, s: 12.5, w: 800, c: COR.tinta, t: n });
+            return { g: c, fd: fd, ok: ok, tq: tq };
+        });
+        return function (ms) {
+            fundo(ms);
+            var t = ms / 1000, d = t % 12;
+            chips.forEach(function (o, i) {
+                var on = fa(d, 1.2 + i * 1.2, 1.6 + i * 1.2) * (1 - fa(d, 11.2, 11.8));
+                o.g.attr('opacity', fa(t, .4 + i * .12, 1 + i * .12));
+                o.ok.attr('opacity', on); o.tq.attr('opacity', on);
+                o.fd.attr('stroke', on > .5 ? COR.marca : N(.3));
+            });
+        };
+    }
+
+    function ligar() {
+        cena('stage-capa', montarCapa);
+        cena('stage-telnet', montarTelnet);
+        cena('stage-cliserv', montarCliserv);
+        cena('stage-instalar', montarInstalar);
+        cena('stage-known', montarKnown);
+        cena('stage-par', montarPar);
+        cena('stage-keygen', montarKeygen);
+        cena('stage-desafio', montarDesafio);
+        cena('stage-remoto', montarRemoto);
+        cena('stage-scp', montarScp);
+        cena('stage-config', montarConfig);
+        cena('stage-quem', montarQuem);
+        cena('stage-tunel', montarTunel);
+        cena('stage-erros', montarErros);
+        cena('stage-fim', montarFim);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+    else ligar();
+})();
+</script>
+
+
+<script>
+/* ==============================================================
+   Navegação slide a slide: setas, PageUp/Down e espaço.
+
+   As guardas importam: durante a EDIÇÃO (tecla E) e a PINTURA
+   (tecla P) o teclado pertence a esses modos. Sem isso, arrastar
+   um elemento com a seta trocaria de slide no meio da edição.
+   ============================================================== */
+(function () {
+    'use strict';
+    var secs = Array.prototype.slice.call(document.querySelectorAll('body > section'));
+    function atual() {
+        var meio = window.innerHeight / 2, achado = 0;
+        secs.forEach(function (s, i) {
+            var r = s.getBoundingClientRect();
+            if (r.top <= meio && r.bottom > meio) achado = i;
+        });
+        return achado;
+    }
+    function ir(d) {
+        var de = atual(), i = Math.max(0, Math.min(secs.length - 1, de + d));
+        if (i === de) return;
+        secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (document.body.classList.contains('me-on') || document.body.classList.contains('md-on')) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Spacebar'].indexOf(e.key) !== -1) { e.preventDefault(); ir(1); }
+        else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) !== -1) { e.preventDefault(); ir(-1); }
+    });
+
+    /* ---------- desenho (tecla P) pertence AO SLIDE ----------
+       O mira-draw pinta num <canvas> único, fixo sobre a janela: sem
+       isto, o traço feito num slide fica pairando sobre todos os outros,
+       como se você tivesse riscado a tela e não o slide.
+
+       Aqui os traços são guardados por slide e trocados junto com ele:
+       sai do slide, o desenho sai; volta, o desenho volta. Usa a API
+       pública `getShapes`/`setShapes` do mira-draw, sem tocar no módulo.
+
+       No palco do mira-remote o desenho é da shell (modelo global
+       sincronizado com o celular), então lá isto não se mete. */
+    var porSlide = {}, ultimo = -1;
+    function trocarDesenho() {
+        if (window.__MIRA_REMOTE_STAGE__) return;
+        var md = window.miraDraw;
+        if (!md || !md.getShapes || !md.setShapes) return;   // deck sem a caneta
+        var i = atual();
+        if (i === ultimo) return;
+        if (ultimo >= 0) porSlide[ultimo] = md.getShapes();  // guarda o que estava
+        ultimo = i;
+        md.setShapes(porSlide[i] || []);
+    }
+    window.addEventListener('load', function () { ultimo = atual(); });
+    window.addEventListener('scroll', trocarDesenho, { passive: true });
+})();
+</script>
+
+<script defer src="mira/mira-edit.js"></script>
+<script defer src="mira/mira-edit-free.js"></script>
+<script defer src="mira/mira-draw.js"></script>
+</body>
+</html>

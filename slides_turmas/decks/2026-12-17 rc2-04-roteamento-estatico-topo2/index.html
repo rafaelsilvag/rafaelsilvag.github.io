@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Redes de Computadores II · Roteamento estático: topo2</title>
+
+<!-- ==========================================================
+     MIRA-DEFAULT · template oficial padrão do Mira
+     ----------------------------------------------------------
+     Um slide = um título em cima e uma animação ocupando todo o
+     resto do quadro 16:9. Sem card, sem pílulas, sem moldura: a
+     animação É o slide.
+
+     Veio do mira-studio-full, mas SÓ a parte de animação. Ficaram
+     de fora, de propósito, as coisas que existem para gravar:
+       - regra dos terços (animação 2/3 + câmera 1/3)
+       - layout de câmera cheia
+       - teleprompter e gravador
+     Slide comum não tem câmera. Quem precisa gravar usa
+     /mira-studio-full (16:9) ou /mira-studio (9:16), que seguem
+     existindo com essas peças.
+
+     ESTRUTURA DE UM SLIDE DE CONTEÚDO (é o contrato; os agentes
+     de animação procuram .anim-stage):
+
+       <section>
+         <div class="slide-main">
+           <h2>Título <span class="accent">destacado</span></h2>
+           <div class="anim-stage"><svg id="..."></svg></div>
+         </div>
+       </section>
+
+     O PALCO OCUPA O QUADRO INTEIRO, de borda a borda: o .anim-stage
+     é absoluto e cobre a <section> toda, por baixo do título. Não é
+     mais "o que sobra depois do título".
+
+     O TÍTULO FICA POR CIMA de tudo que é do template. A faixa de
+     z-index deste arquivo vai até 10; os módulos de autoria
+     (mira-draw, mira-edit) usam 99998 e acima, e continuam acima do
+     título de propósito, senão não daria para desenhar nem editar
+     por cima dele.
+
+     A ANIMAÇÃO EVITA A FAIXA DO TÍTULO. O palco() mede o título e
+     entrega a faixa livre em unidades do viewBox:
+
+       F.topo         y onde a área livre começa (abaixo do título)
+       F.alturaUtil   altura dessa área
+       F.vy(k)        mapeia 0..1 na faixa livre. Use no lugar de F.H * k
+
+     Regra: nada FOCAL acima de F.topo. Ambiente pode atravessar,
+     porque atrás do título ele lê como profundidade, não como
+     conflito. Os 50px de padding continuam sendo a área segura das
+     bordas.
+     ========================================================== -->
+<link href="assets/vendor/inter.css" rel="stylesheet">
+<script src="assets/vendor/d3.v7.min.js"></script>
+<style>
+/* @MIRA:THEME:START */
+/* MIRA THEME: light-minimal com a cor do Ifes
+   Fundo claro, tipografia escura. Primária = verde institucional
+   do Ifes (#2F9E41), acento = verde escuro para texto sobre fundo claro. */
+:root {
+    --mira-primary: #2F9E41;
+    --mira-crop: #35D07F;
+    --mira-bg: #FAFAF7;
+    --mira-text: #1A1A1A;
+    --mira-text-soft: rgba(26, 26, 26, 0.72);
+    --mira-text-softer: rgba(26, 26, 26, 0.50);
+    --mira-card-bg: rgba(255, 255, 255, 0.85);
+    --mira-card-border: rgba(0, 0, 0, 0.08);
+    --mira-glow-soft: rgba(47, 158, 65, 0.15);
+    --mira-glow-strong: rgba(47, 158, 65, 0.25);
+    --mira-icon-bg: rgba(47, 158, 65, 0.15);
+    --mira-icon-border: rgba(47, 158, 65, 0.30);
+    --mira-pill-bg: rgba(0, 0, 0, 0.03);
+    --mira-pill-border: rgba(0, 0, 0, 0.08);
+    --mira-stage-glow: rgba(47, 158, 65, 0.06);
+    --mira-accent-2: #1E7A30;
+}
+
+/* ============================================================
+   MIRA — base.css
+   Estrutura compartilhada por todos os temas.
+   Os temas definem apenas as CSS variables (--mira-*).
+   ============================================================ */
+
+body {
+    background: var(--mira-bg);
+    min-height: 100vh;
+    color: var(--mira-text);
+    font-family: 'Inter', sans-serif;
+}
+
+.primary-color { color: var(--mira-primary); }
+.primary-bg { background: var(--mira-primary); }
+
+.glass-card {
+    background: var(--mira-card-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--mira-card-border);
+    box-shadow: 0 10px 30px var(--mira-glow-soft);
+    transition: all 0.3s ease;
+    border-radius: 0.75rem;
+}
+
+.glass-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px var(--mira-glow-strong);
+}
+
+.icon-hero {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    background: var(--mira-icon-bg);
+    border: 1px solid var(--mira-icon-border);
+}
+
+.attribute-pill {
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    transition: all 0.25s ease;
+    border-radius: 9999px;
+}
+
+.attribute-pill:hover {
+    background: var(--mira-icon-bg);
+    border-color: var(--mira-icon-border);
+    transform: translateY(-3px);
+}
+
+/* Palco de animação D3 — tamanho padrão do canvas */
+.anim-stage {
+    width: 100%;
+    height: clamp(400px, 60vh, 620px);
+    background: radial-gradient(circle at 50% 50%, var(--mira-stage-glow), transparent 70%);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.anim-stage svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.replay-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    color: var(--mira-text-soft);
+    border-radius: 9999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.replay-btn:hover {
+    background: var(--mira-icon-bg);
+    color: var(--mira-primary);
+}
+
+.text-soft { color: var(--mira-text-soft); }
+.text-softer { color: var(--mira-text-softer); }
+
+@keyframes mira-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.08); opacity: 0.85; }
+}
+
+@keyframes mira-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@keyframes mira-gradient-shift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* @MIRA:THEME:END */
+
+/* ----------------------------------------------------------
+   A estrutura vem DEPOIS do bloco do tema de propósito: o
+   "npx mira-animator new --theme=..." troca só aquele bloco, e
+   o que está aqui embaixo precisa continuar valendo por cima do
+   que o tema trouxer.
+   ---------------------------------------------------------- */
+:root {
+    --accent: var(--mira-primary);
+    --bg: var(--mira-bg);
+    --ink: var(--mira-text);
+    --muted: var(--mira-text-soft);
+    --line: var(--mira-card-border);
+    /* quadro 16:9 que cabe inteiro na janela */
+    --fmt-w: min(100vw, calc(100vh * 16 / 9));
+    --fmt-h: calc(var(--fmt-w) * 9 / 16);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: #000000; scroll-behavior: smooth; scroll-snap-type: y proximity; }
+/* sem barra de rolagem: ela roubaria largura do quadro e criaria
+   scroll horizontal em tela cheia. Navegue por seta ou roda. */
+html { scrollbar-width: none; overflow-x: hidden; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+body {
+    background: #000000;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+body > section {
+    position: relative;
+    width: var(--fmt-w);
+    height: var(--fmt-h);
+    min-height: var(--fmt-h);
+    /* centraliza o quadro: em tela que não é 16:9 a sobra vira
+       faixa cinza acima e abaixo, nunca o slide seguinte */
+    margin: calc((100vh - var(--fmt-h)) / 2) 0;
+    scroll-margin-top: calc((100vh - var(--fmt-h)) / 2);
+    overflow: hidden;
+    background: var(--bg);
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+}
+
+/* DIRETIVA DA CAPA: o título do primeiro slide nunca quebra
+   deixando artigo ou preposição sozinho na linha de baixo. */
+body > section:first-of-type h1,
+body > section:first-of-type h2 { text-wrap: balance; }
+
+h1 { font-size: clamp(34px, 7.4vh, 72px); line-height: 1.02; letter-spacing: -.02em; font-weight: 800; }
+h2 { font-size: clamp(28px, 4.6vh, 46px); line-height: 1.1; letter-spacing: -.01em; font-weight: 800; }
+p  { font-size: clamp(15px, 2vh, 20px); line-height: 1.5; color: var(--muted); }
+.accent { color: var(--accent); }
+
+/* ---------- capa e encerramento: texto centrado no quadro ---------- */
+.slide-centro {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 50px;
+    text-align: center;
+}
+.slide-centro .marca {
+    font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--mira-text-softer);
+}
+
+/* ---------- slide de conteúdo: título em cima, animação no resto ---------- */
+.slide-main {
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 50px;              /* área segura */
+}
+/* o título fica POR CIMA do palco, que agora passa por baixo dele.
+   z-index 10 é o teto deste template; mira-draw e mira-edit vivem em
+   99998 e acima, e continuam por cima do título de propósito, senão
+   não daria para desenhar nem editar sobre ele. */
+.slide-main h2 {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+}
+
+/* o palco: O QUADRO INTEIRO, de borda a borda.
+
+   `inset: 0` resolve contra a <section>, porque o .slide-main é
+   estático e a <section> é `position: relative`. Sair do fluxo é o
+   que faz o palco passar POR BAIXO do título em vez de começar
+   depois dele.
+
+   Os resets de fundo e raio não são enfeite. Quando o
+   "new --theme=..." injeta o base.css, ele traz `.anim-stage` com
+   altura fixa (clamp 400-620px), glow radial e cantos arredondados,
+   que é a linguagem de CARD. Aqui o palco É o slide: sem neutralizar
+   isso, o deck gerado sai com uma caixinha arredondada no meio, que
+   é exatamente o que este template existe para não ser. */
+.anim-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    background: none;
+    border-radius: 0;
+}
+.anim-stage svg { width: 100%; height: 100%; display: block; }
+
+/* @MIRA:RESPONSIVE:START */
+/* ============================================================
+   MIRA — responsive.css  (camada de reflow mobile-first)
+   Objetivo: TODO slide 16:9 do Mira vira legível no celular em
+   retrato SEM arquivo mobile separado. O mesmo deck se reorganiza:
+   fontes encolhem, grids empilham, padding reduz, palcos escalam.
+
+   Estratégia: os decks nascem "desktop-first" (classes Tailwind com
+   tamanhos fixos: text-6xl, p-10, ...). Esta camada sobrescreve essas
+   classes abaixo de 640px. Usa !important de propósito — precisa
+   vencer o Tailwind CDN (injetado em runtime) em decks legados sem
+   reescrever o HTML. Os clamps têm teto ~= valor desktop, então em
+   telas largas nada muda; só encolhem no estreito.
+   ============================================================ */
+
+/* Guarda universal contra overflow horizontal (o "print cortado" no zap). */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas, iframe, table, pre { max-width: 100%; }
+
+@media (max-width: 640px) {
+
+  /* --- Tipografia fluida: encolhe títulos gigantes no celular --- */
+  .text-9xl { font-size: clamp(3rem, 12vw, 5rem)      !important; line-height: 1.05 !important; }
+  .text-8xl { font-size: clamp(2.75rem, 11vw, 4.5rem) !important; line-height: 1.06 !important; }
+  .text-7xl { font-size: clamp(2.25rem, 10vw, 3.75rem)!important; line-height: 1.08 !important; }
+  .text-6xl { font-size: clamp(2rem, 9vw, 3rem)       !important; line-height: 1.1  !important; }
+  .text-5xl { font-size: clamp(1.75rem, 8vw, 2.5rem)  !important; line-height: 1.12 !important; }
+  .text-4xl { font-size: clamp(1.5rem, 7vw, 2rem)     !important; line-height: 1.15 !important; }
+  .text-3xl { font-size: clamp(1.35rem, 6vw, 1.75rem) !important; line-height: 1.2  !important; }
+  .text-2xl { font-size: clamp(1.2rem, 5vw, 1.5rem)   !important; line-height: 1.25 !important; }
+  .text-xl  { font-size: clamp(1.05rem, 4.5vw, 1.25rem)!important; line-height: 1.3 !important; }
+
+  /* Títulos: quebram entre palavras; só partem uma palavra se ela sozinha
+     estourar a largura. Sem hyphens:auto — em PT ele hifena no meio
+     ("pode-rosas") e fica feio em título de display. */
+  h1, h2, h3 { overflow-wrap: break-word; }
+
+  /* --- Espaçamento: paddings de desktop sufocam o celular --- */
+  .p-12 { padding: 1.25rem !important; }
+  .p-10 { padding: 1.15rem !important; }
+  .p-8  { padding: 1.05rem !important; }
+  .px-12, .px-10 { padding-left: 1.15rem !important; padding-right: 1.15rem !important; }
+  .px-8 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .py-16 { padding-top: 2.5rem !important; padding-bottom: 2.5rem !important; }
+  .gap-8 { gap: 1rem !important; }
+  .gap-10, .gap-12 { gap: 1.25rem !important; }
+
+  /* --- Layout: seção de slide sempre alcançável pelo topo ---
+     min-h-screen + justify-center clipa o topo quando o conteúdo é
+     maior que a tela. No celular, ancora no topo e deixa rolar. */
+  .min-h-screen {
+    min-height: 100dvh !important;
+    height: auto !important;
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+  .min-h-screen.justify-center,
+  .min-h-screen.items-center { justify-content: flex-start !important; }
+
+  /* --- Grids/flex de 2+ colunas empilham (redundante ao md: do
+         Tailwind, mas cobre grids sem breakpoint declarado). --- */
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 { grid-template-columns: 1fr !important; }
+
+  /* --- Palco de animação (D3/SVG/canvas): nunca estoura a largura,
+         mantém proporção e encolhe a altura. --- */
+  .anim-stage {
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    min-height: 0 !important;
+  }
+
+  /* --- Tabelas: fonte menor + rolagem horizontal se precisar. --- */
+  table { font-size: 0.82rem !important; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+
+  /* --- Controles flutuantes respeitam a safe-area do iPhone. --- */
+  #mira-next, #next-card {
+    bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    right: max(1rem, env(safe-area-inset-right)) !important;
+    width: 44px !important; height: 44px !important;
+  }
+}
+/* @MIRA:RESPONSIVE:END */
+
+/* ---------- marca Ifes Campus Cachoeiro: canto de todo slide; grande na capa ---------- */
+body > section::before {
+    content: ''; position: absolute; z-index: 11; pointer-events: none;
+    top: calc(var(--fmt-h) * .03); left: calc(var(--fmt-w) * .018);
+    width: calc(var(--fmt-h) * .12); height: calc(var(--fmt-h) * .12);
+    background: url(assets/ifes-cachoeiro.png) left top / contain no-repeat;
+}
+body > section:first-of-type::before { display: none; }
+.logo-capa { height: calc(var(--fmt-h) * .24); width: auto; margin-bottom: 6px; }
+
+.slide-centro { position: relative; z-index: 1; }
+.passos { font-size: clamp(14px, 1.9vh, 19px); color: var(--mira-text-soft); }
+.passos strong { color: var(--mira-primary); }
+</style>
+</head>
+<body>
+
+<!-- === SLIDE 1 · CAPA (topo2 ao fundo) === -->
+<section>
+    <!-- @MIRA:SIZE 3/10 -->
+    <div class="anim-stage"><svg id="stage-capa" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <img class="logo-capa" src="assets/ifes-cachoeiro.png" alt="Instituto Federal do Espírito Santo, Campus Cachoeiro de Itapemirim">
+        <span class="marca">Redes de Computadores II · Aula 04</span>
+        <h1>Roteamento estático: <span class="accent">topo2</span></h1>
+        <p>Rafael Silva Guimarães · 2027</p>
+    </div>
+</section>
+
+<!-- === SLIDE 2 · a topologia: 5 equipamentos, 4 redes === -->
+<section>
+    <div class="slide-main">
+        <h2>Cinco equipamentos, quatro <span class="accent">redes</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-redes" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 3 · placas de estrada: rotas conectadas === -->
+<section>
+    <div class="slide-main">
+        <h2>O roteador só conhece os <span class="accent">vizinhos</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-placas" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 4 · tabela de roteamento do r1 === -->
+<section>
+    <div class="slide-main">
+        <h2>Destino e <span class="accent">próximo salto</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-tabela" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 4b · rota direta ou indireta, salto a salto === -->
+<section>
+    <div class="slide-main">
+        <h2>Rota direta ou <span class="accent">indireta</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-direta" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 5 · escrever a rota no r1 === -->
+<section>
+    <div class="slide-main">
+        <h2>Escreva a rota no <span class="accent">r1</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-rota" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 6 · ida e volta === -->
+<section>
+    <div class="slide-main">
+        <h2>Toda ida precisa de <span class="accent">volta</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-volta" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 7 · seis rotas === -->
+<section>
+    <div class="slide-main">
+        <h2><span class="accent">Seis</span> rotas fecham a conta</h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-seis" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 8 · passaporte: traceroute === -->
+<section>
+    <div class="slide-main">
+        <h2>Siga o pacote com <span class="accent">traceroute</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-passaporte" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 9 · ENCERRAMENTO: desafio da topo2 === -->
+<section>
+    <div class="anim-stage"><svg id="stage-fim" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <span class="marca">Atividade da aula</span>
+        <h2>Desafio: a topo2 <span class="accent">de ponta a ponta</span></h2>
+        <p>Ping e traceroute de h1 até h2, ida e volta.</p>
+    </div>
+</section>
+
+<script>
+/* ==============================================================
+   Animações do deck. Cada cena é uma função de `ms` (sem estado
+   acumulado), então Replay, reentrada e loop nunca deixam dois
+   atores correndo juntos: o regente zera o relógio e o quadro é
+   recalculado do zero.
+   ============================================================== */
+(function () {
+    'use strict';
+
+    function cor(nome, reserva) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+        return v || reserva;
+    }
+    var COR = {
+        marca: cor('--mira-primary', '#FF904D'),
+        acento: cor('--mira-accent-2', '#FFC766'),
+        tinta: cor('--mira-text', '#ffffff'),
+        suave: cor('--mira-text-soft', N(.7)),
+        fraco: cor('--mira-text-softer', N(.5)),
+        linha: cor('--mira-card-border', N(.1)),
+        vidro: cor('--mira-card-bg', N(.05)),
+        fundo: cor('--mira-bg', '#000000')
+    };
+    /* neutro: a cor do texto do tema com alfa, para servir em fundo claro e escuro */
+    var RGB_TINTA = (function () { var c = d3.color(COR.tinta); return c ? c.r + ',' + c.g + ',' + c.b : '255,255,255'; })();
+    function N(a) { return 'rgba(' + RGB_TINTA + ',' + a + ')'; }
+    var MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+    function reger(svgId, quadro) {
+        var svg = document.getElementById(svgId);
+        var slide = svg && svg.closest('section');
+        if (!slide || typeof IntersectionObserver !== 'function') {
+            d3.timer(function (ms) { quadro(ms); });
+            return;
+        }
+        var relogio = null, visivel = false;
+        d3.timer(function (ms) {
+            if (!visivel) { quadro(0); return; }
+            if (relogio === null) relogio = ms;
+            quadro(ms - relogio);
+        });
+        new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (e) {
+                if (e.isIntersecting === visivel) return;
+                visivel = e.isIntersecting;
+                relogio = null;
+            });
+        }, { threshold: 0.6 }).observe(slide);
+    }
+
+    function palco(svgId) {
+        var svg = d3.select('#' + svgId);
+        if (svg.empty()) return null;
+        var caixa = svg.node().closest('.anim-stage');
+        var secao = caixa && caixa.closest ? caixa.closest('section') : null;
+        var titulo = secao && secao.querySelector
+            ? secao.querySelector('.slide-main h2, .slide-main h1')
+            : null;
+        var RESPIRO = 18;
+        var F = { W: 960, H: 460, topo: 0, alturaUtil: 460 };
+        F.vy = function (k) { return F.topo + F.alturaUtil * k; };
+        function casar() {
+            var r = caixa.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) F.H = Math.round(F.W * r.height / r.width);
+            svg.attr('viewBox', '0 0 ' + F.W + ' ' + F.H);
+            F.topo = 0;
+            if (titulo && titulo.getBoundingClientRect && r.height > 0) {
+                var t = titulo.getBoundingClientRect();
+                var basePx = Math.max(0, (t.bottom || 0) - (r.top || 0));
+                F.topo = Math.round(F.H * basePx / r.height) + RESPIRO;
+                F.topo = Math.min(F.topo, Math.round(F.H * 0.40));
+            }
+            /* respeita a área segura de baixo (50px do .slide-main) */
+            F.alturaUtil = F.H - F.topo - Math.round(F.H * 0.05);
+            if (caixa.style && caixa.style.setProperty) {
+                caixa.style.setProperty('--mira-titulo-h', F.topo + 'px');
+            }
+        }
+        casar();
+        window.addEventListener('resize', casar);
+        svg.selectAll('*').remove();
+        return { svg: svg, F: F };
+    }
+
+    /* ---------- utilitários ---------- */
+    function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function fa(t, a, b) { return cl((t - a) / (b - a)); }      /* progresso 0..1 da janela [a,b] */
+    function lp(a, b, k) { return a + (b - a) * k; }
+    var eO = d3.easeQuadOut, eI = d3.easeQuadIn, eIO = d3.easeQuadInOut, eS = d3.easeSinInOut;
+    function semente(s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+    function txt(g, o) {
+        return g.append('text').attr('x', o.x || 0).attr('y', o.y || 0)
+            .attr('text-anchor', o.a || 'middle').attr('dominant-baseline', 'middle')
+            .attr('font-size', o.s || 14).attr('font-weight', o.w || 600)
+            .attr('font-family', o.f || 'inherit').attr('fill', o.c || COR.tinta)
+            .attr('letter-spacing', o.ls || 0).text(o.t || '');
+    }
+    /* ponto ao longo de uma polilinha, por fração do comprimento total */
+    function naPolilinha(pts, k) {
+        var seg = [], tot = 0;
+        for (var i = 1; i < pts.length; i++) {
+            var l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            seg.push(l); tot += l;
+        }
+        var alvo = cl(k) * tot;
+        for (var j = 0; j < seg.length; j++) {
+            if (alvo <= seg[j] || j === seg.length - 1) {
+                var u = seg[j] ? cl(alvo / seg[j]) : 0;
+                return { x: lp(pts[j].x, pts[j + 1].x, u), y: lp(pts[j].y, pts[j + 1].y, u) };
+            }
+            alvo -= seg[j];
+        }
+        return pts[pts.length - 1];
+    }
+    /* monta a cena e a remonta no resize; o quadro devolvido é regido pelo slide */
+    function cena(id, montar) {
+        var p = palco(id); if (!p) return;
+        var q = montar(p.svg, p.F);
+        window.addEventListener('resize', function () { p.svg.selectAll('*').remove(); q = montar(p.svg, p.F); });
+        reger(id, function (ms) { q(ms); });
+    }
+
+
+    /* ---------- peças comuns deste deck ---------- */
+    /* equipamento: caixa com o nome; roteador em pílula na cor da marca */
+    function equip(g, x, y, nome, o) {
+        o = o || {};
+        var w = o.w || 92, h = o.h || 54, rt = nome.charAt(0) === 'r';
+        var e = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        e.append('rect').attr('class', 'corpo').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h)
+            .attr('rx', rt ? h / 2 : 10).attr('fill', COR.fundo)
+            .attr('stroke', rt ? COR.marca : N(.45)).attr('stroke-width', 2.5);
+        txt(e, { y: 1, s: o.s || 20, w: 800, f: MONO, c: rt ? COR.marca : COR.tinta, t: nome });
+        return e;
+    }
+    /* texto sendo digitado: mostra a fração k da string */
+    function digitar(el, s, k) { el.text(s.slice(0, Math.round(s.length * cl(k)))); }
+    /* painel de terminal */
+    function terminal(g, x, y, w, h, titulo) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12)
+            .attr('fill', N(.05)).attr('stroke', N(.25));
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 26).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) {
+            g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 13).attr('r', 4).attr('fill', N(.25));
+        });
+        txt(g, { x: x + w / 2, y: y + 13, s: 12, w: 600, c: COR.fraco, t: titulo });
+    }
+
+
+    /* ---------- topo2: endereços de exemplo ---------- */
+    var NOMES = ['h1', 'r1', 'r2', 'r3', 'h2'];
+    var REDES = ['10.0.1.0/24', '10.0.2.0/30', '10.0.3.0/30', '10.0.4.0/24'];
+    /* endereço de cada ponta de cada enlace: [esquerda, direita] */
+    var PONTAS = [['.2', '.1'], ['.1', '.2'], ['.1', '.2'], ['.1', '.2']];
+
+    /* desenha a linha h1–r1–r2–r3–h2 na altura y */
+    function topo5(g, F, y, o) {
+        o = o || {};
+        var w = o.w || 80, h = o.h || 44;
+        var xs = (o.xs || [.1, .3, .5, .7, .9]).map(function (k) { return F.W * k; });
+        var segs = [0, 1, 2, 3].map(function (i) {
+            return g.append('line').attr('x1', xs[i] + w / 2).attr('x2', xs[i + 1] - w / 2).attr('y1', y).attr('y2', y)
+                .attr('stroke', N(.3)).attr('stroke-width', 4);
+        });
+        var eqs = NOMES.map(function (n, i) { return equip(g, xs[i], y, n, { w: w, h: h, s: o.s || 18 }); });
+        return { xs: xs, segs: segs, eqs: eqs, w: w, h: h };
+    }
+    /* etiqueta de pacote */
+    function pacote(g, rot, cor) {
+        var p = g.append('g'), w = rot.length * 8 + 22;
+        p.append('rect').attr('x', -w / 2).attr('y', -13).attr('width', w).attr('height', 26).attr('rx', 13).attr('fill', cor || COR.marca);
+        txt(p, { y: 1, s: 12, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return p;
+    }
+    /* posição ao longo da linha, em "índice de equipamento" (0 = h1, 4 = h2) */
+    function aoLongo(xs, u) {
+        var i = Math.max(0, Math.min(3, Math.floor(u)));
+        return lp(xs[i], xs[i + 1], u - i);
+    }
+    function ir(el, x, y) { el.attr('transform', 'translate(' + x + ',' + y + ')'); }
+
+    /* ==========================================================
+       1 e 9. TOPO2 AO FUNDO (capa e encerramento)
+       ========================================================== */
+    function montarTopo(svg, F, yK, etapas) {
+        var g = svg.append('g'), y = F.H * yK;
+        var T = topo5(g, F, y, { w: 76, h: 42, xs: etapas ? [.2, .35, .5, .65, .8] : null });
+        T.segs.forEach(function (s) { s.attr('stroke-dasharray', '6 8').attr('stroke-width', 3); });
+        var pac = g.insert('circle', 'g').attr('r', 7).attr('opacity', 0);
+        g.node().appendChild(pac.node());
+        T.eqs.forEach(function (e) { g.node().appendChild(e.node()); });
+        var chips = [];
+        if (etapas) {
+            var yc = F.H * .9, passo = F.W * .84 / etapas.length;
+            etapas.forEach(function (nome, i) {
+                var x = F.W * .08 + passo * (i + .5);
+                var c = svg.append('g').attr('transform', 'translate(' + x + ',' + yc + ')').attr('opacity', 0);
+                var fundo = c.append('rect').attr('x', -passo / 2 + 5).attr('y', -18).attr('width', passo - 10).attr('height', 36).attr('rx', 18)
+                    .attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 1.5);
+                var ok = c.append('circle').attr('cx', -passo / 2 + 22).attr('r', 9).attr('fill', COR.marca);
+                var tq = c.append('path').attr('d', 'M' + (-passo / 2 + 17.5) + ',0 l3.5,3.5 l6,-7').attr('fill', 'none')
+                    .attr('stroke', COR.fundo).attr('stroke-width', 2.2);
+                txt(c, { x: 10, s: 13, w: 700, f: MONO, c: COR.tinta, t: nome });
+                chips.push({ g: c, fundo: fundo, ok: ok, tq: tq });
+            });
+        }
+        return function (ms) {
+            var t = ms / 1000;
+            T.eqs.forEach(function (e, i) { e.attr('opacity', .85 * fa(t, .2 + i * .25, .9 + i * .25)); });
+            T.segs.forEach(function (s) { s.attr('stroke-dashoffset', -t * 10).attr('opacity', fa(t, 1, 2)); });
+            /* ciclo 12 s: ida 1,5 a 5,5; volta 6,3 a 10,3; repouso */
+            var c = t % 12, k = null;
+            if (t > 2) {
+                if (c >= 1.5 && c < 5.5) k = eIO(fa(c, 1.5, 5.5));
+                else if (c >= 6.3 && c < 10.3) k = 1 - eIO(fa(c, 6.3, 10.3));
+            }
+            pac.attr('opacity', k === null ? 0 : .95).attr('fill', c < 6 ? COR.marca : COR.acento).attr('cy', y);
+            if (k !== null) pac.attr('cx', aoLongo(T.xs, k * 4));
+            var d = t % 13;
+            chips.forEach(function (o, i) {
+                var on = fa(d, 1.6 + i * 1.2, 2.0 + i * 1.2) * (1 - fa(d, 12.2, 12.9));
+                o.g.attr('opacity', fa(t, .4 + i * .12, 1 + i * .12));
+                o.ok.attr('opacity', on).attr('r', 9 * (.6 + .4 * on));
+                o.tq.attr('opacity', on);
+                o.fundo.attr('stroke', on > .5 ? COR.marca : N(.3));
+            });
+        };
+    }
+
+    /* ==========================================================
+       2. CINCO EQUIPAMENTOS, QUATRO REDES
+       A topo2 entra; cada enlace é uma rede, com o endereço de cada
+       ponta. No loop, uma rede por vez se destaca.
+       Ciclo 10 s, sereno, repouso 8,2 a 10 s.
+       ========================================================== */
+    function montarRedes(svg, F) {
+        var g = svg.append('g'), y = F.vy(.42);
+        var T = topo5(g, F, y, { w: 96, h: 56, s: 22 });
+        var marcas = T.segs.map(function (s, i) {
+            var x0 = T.xs[i] + T.w / 2, x1 = T.xs[i + 1] - T.w / 2, xm = (x0 + x1) / 2;
+            var m = g.append('g');
+            m.append('path').attr('d', 'M' + (x0 + 4) + ',' + (y + 46) + ' v10 H' + (x1 - 4) + ' v-10').attr('fill', 'none').attr('stroke', COR.marca).attr('stroke-width', 2);
+            txt(m, { x: xm, y: y + 76, s: 14, w: 800, f: MONO, c: COR.marca, t: REDES[i] });
+            txt(m, { x: x0 + 6, y: y - 16, a: 'start', s: 12, w: 700, f: MONO, c: COR.suave, t: PONTAS[i][0] });
+            txt(m, { x: x1 - 6, y: y - 16, a: 'end', s: 12, w: 700, f: MONO, c: COR.suave, t: PONTAS[i][1] });
+            return m;
+        });
+        var cap = txt(g, { x: F.W / 2, y: F.vy(.9), s: 17, w: 600, c: COR.suave, t: 'cada enlace é uma rede: um endereço em cada ponta' });
+        var cont = txt(g, { x: F.W / 2, y: F.vy(.1), s: 15, w: 700, c: COR.marca });
+        return function (ms) {
+            var t = ms / 1000, c = t % 10;
+            T.eqs.forEach(function (e, i) { e.attr('opacity', fa(t, .2 + i * .25, .8 + i * .25)); });
+            var ativa = -1;
+            T.segs.forEach(function (s, i) {
+                var ent = fa(t, 1.6 + i * .5, 2.1 + i * .5);
+                var foco = Math.sin(Math.PI * fa(c, 1 + i * 1.8, 2.6 + i * 1.8));
+                if (foco > .1) ativa = i;
+                s.attr('opacity', ent).attr('stroke', foco > .1 ? COR.marca : N(.3)).attr('stroke-width', 4 + 4 * foco);
+                marcas[i].attr('opacity', ent * (.45 + .55 * foco));
+            });
+            cont.text(ativa >= 0 ? 'rede ' + (ativa + 1) + ' de 4: ' + REDES[ativa] : '4 redes').attr('opacity', fa(t, 3.6, 4.2));
+            cap.attr('opacity', fa(t, 3.4, 4.0));
+        };
+    }
+
+    /* ==========================================================
+       3. PLACAS DE ESTRADA
+       Em cada roteador, uma placa aponta só para as redes ligadas
+       a ele. Um pacote para 10.0.4.2 chega ao r1, nenhuma placa
+       serve, e ele é descartado.
+       Ciclo 12 s, sereno, repouso 6,6 a 11 s.
+       ========================================================== */
+    function montarPlacas(svg, F) {
+        var g = svg.append('g'), yR = F.vy(.76);
+        g.append('rect').attr('x', F.W * .02).attr('y', yR - 16).attr('width', F.W * .96).attr('height', 32).attr('rx', 16).attr('fill', N(.1));
+        g.append('line').attr('x1', F.W * .04).attr('x2', F.W * .96).attr('y1', yR).attr('y2', yR).attr('stroke', COR.fundo).attr('stroke-width', 2).attr('stroke-dasharray', '14 12');
+        var xs = [.1, .3, .5, .7, .9].map(function (k) { return F.W * k; });
+        var placas = [];
+        [1, 2, 3].forEach(function (r) {
+            var x = xs[r];
+            g.append('line').attr('x1', x).attr('x2', x).attr('y1', F.vy(.12)).attr('y2', yR - 16).attr('stroke', N(.45)).attr('stroke-width', 5);
+            var lista = [];
+            [[-1, REDES[r - 1]], [1, REDES[r]]].forEach(function (p, j) {
+                var yP = F.vy(.18 + j * .16), w = 140, d = p[0];
+                var pl = g.append('g').attr('transform', 'translate(' + x + ',' + yP + ')');
+                var x0 = d > 0 ? -10 : 10 - w, x1 = x0 + w;
+                var pts = d > 0 ? [[x0, -15], [x1 - 14, -15], [x1, 0], [x1 - 14, 15], [x0, 15]] : [[x0 + 14, -15], [x1, -15], [x1, 15], [x0 + 14, 15], [x0, 0]];
+                var corpo = pl.append('polygon').attr('points', pts.map(function (q) { return q.join(','); }).join(' ')).attr('fill', COR.acento);
+                txt(pl, { x: (x0 + x1) / 2 + d * -4, s: 12, w: 800, f: MONO, c: COR.fundo, t: p[1] });
+                lista.push({ corpo: corpo });
+            });
+            placas.push(lista);
+        });
+        var eqs = NOMES.map(function (n, i) { return equip(g, xs[i], yR, n, { w: 66, h: 38, s: 16 }); });
+        txt(g, { x: F.W / 2, y: F.vy(.02), s: 15, w: 600, c: COR.suave, t: 'cada placa é uma rota conectada: uma rede ligada a uma interface' });
+        var pac = pacote(g, 'para 10.0.4.2');
+        var duvida = txt(g, { x: xs[1] - 16, a: 'end', y: F.vy(.52), s: 15, w: 800, c: COR.marca, t: '10.0.4.0? nenhuma placa' });
+        var desc = txt(g, { x: xs[1] + 30, y: F.vy(.95), s: 14, w: 700, c: COR.suave, t: 'sem rota: pacote descartado' });
+        return function (ms) {
+            var t = ms / 1000, c = t % 12;
+            g.attr('opacity', fa(t, 0, .8));
+            var kx = eO(fa(c, 1.2, 3.0)), kq = eI(fa(c, 5.6, 6.6));
+            ir(pac, lp(xs[0] + 30, xs[1] - 70, kx), yR - 36 + kq * 90);
+            pac.attr('opacity', c >= 1.2 && c < 6.6 ? 1 - kq : 0);
+            placas[0].forEach(function (p, j) {
+                var olha = Math.sin(Math.PI * fa(c, 3.3 + j * .6, 3.9 + j * .6));
+                p.corpo.attr('fill', olha > .1 ? COR.marca : COR.acento).attr('opacity', 1 - .3 * olha);
+            });
+            duvida.attr('opacity', fa(c, 4.8, 5.2) * (1 - fa(c, 10.6, 11.2)));
+            desc.attr('opacity', fa(c, 6.2, 6.6) * (1 - fa(c, 10.6, 11.2)));
+        };
+    }
+
+    /* ==========================================================
+       4. TABELA DO r1
+       Cada pacote tem o destino comparado linha a linha; a linha
+       que casa acende e ele sai pela interface dela.
+       Ciclo 13 s, sereno, repouso 11,6 a 13 s.
+       ========================================================== */
+    function montarTabela(svg, F) {
+        var g = svg.append('g');
+        var LIN = [['C', '10.0.1.0/24', 'conectada', 'eth1'], ['C', '10.0.2.0/30', 'conectada', 'eth2'],
+                   ['S', '10.0.3.0/30', '10.0.2.2', 'eth2'], ['S', '10.0.4.0/24', '10.0.2.2', 'eth2']];
+        var tx = F.W * .04, tw = F.W * .56, tTop = F.vy(.02), tH = F.vy(.86) - tTop;
+        terminal(g, tx, tTop, tw, tH, 'telnet r1');
+        txt(g, { x: tx + 16, y: tTop + 46, a: 'start', s: 14, w: 700, f: MONO, c: COR.marca, t: 'r1#show ipv4 route v1' });
+        var cols = [tx + 18, tx + 50, tx + 200, tx + 330];
+        var yH = tTop + 86, passo = Math.min(48, (tTop + tH - yH - 30) / 4);
+        ['', 'destino', 'próximo salto', 'saída'].forEach(function (h, i) { txt(g, { x: cols[i], y: yH, a: 'start', s: 12, w: 700, c: COR.fraco, t: h }); });
+        var barra = g.append('rect').attr('x', tx + 8).attr('width', tw - 16).attr('height', passo - 8).attr('rx', 6).attr('fill', COR.marca).attr('opacity', 0);
+        LIN.forEach(function (l, i) {
+            var y = yH + passo * (i + 1);
+            l.forEach(function (v, j) { txt(g, { x: cols[j], y: y, a: 'start', s: 14, w: j === 1 ? 800 : 600, f: MONO, c: j === 0 ? COR.marca : COR.tinta, t: v }); });
+        });
+        txt(g, { x: tx + tw / 2, y: tTop + tH - 18, s: 12, w: 600, c: COR.fraco, t: 'C: conectada · S: estática' });
+        /* r1 e suas saídas */
+        var rx = F.W * .8, ry = F.vy(.34);
+        var saidas = { eth1: { x: F.W * .67, y: F.vy(.82), r: 'eth1 → h1' }, eth2: { x: F.W * .93, y: F.vy(.82), r: 'eth2 → r2' } };
+        Object.keys(saidas).forEach(function (k) {
+            var s = saidas[k];
+            g.append('line').attr('x1', rx).attr('y1', ry).attr('x2', s.x).attr('y2', s.y).attr('stroke', N(.3)).attr('stroke-width', 4);
+            txt(g, { x: s.x, y: s.y + 22, s: 13, w: 700, f: MONO, c: COR.suave, t: s.r });
+        });
+        equip(g, rx, ry, 'r1', { w: 90, h: 50, s: 20 });
+        var PAC = [['10.0.4.2', 3], ['10.0.1.2', 0], ['10.0.3.2', 2]];
+        var pacs = PAC.map(function (p) { return pacote(g, 'para ' + p[0]); });
+        return function (ms) {
+            var t = ms / 1000, c = t % 13;
+            g.attr('opacity', fa(t, 0, .8));
+            var bOp = 0, bY = yH;
+            PAC.forEach(function (p, i) {
+                var s = .6 + i * 3.7, alvo = p[1];
+                var kc = fa(c, s, s + .5);
+                var scan = fa(c, s + .6, s + .6 + .3 * (alvo + 1));
+                var fim = s + .6 + .3 * (alvo + 1);
+                if (c >= s + .6 && c < fim + 1.4) {
+                    bOp = c < fim ? .14 : .26;
+                    bY = yH + passo * (Math.min(alvo, Math.floor(scan * (alvo + 1))) + 1) - (passo - 8) / 2;
+                }
+                var sa = saidas[LIN[alvo][3]];
+                var ks = eO(fa(c, fim + .5, fim + 1.7));
+                var x = ks > 0 ? lp(rx, sa.x, ks) : rx, y = ks > 0 ? lp(ry, sa.y, ks) : lp(F.vy(.06), ry - 44, eO(kc));
+                ir(pacs[i], x, y);
+                pacs[i].attr('opacity', c >= s && ks < 1 ? 1 - fa(ks, .8, 1) : 0);
+            });
+            barra.attr('opacity', bOp).attr('y', bY);
+        };
+    }
+
+    /* ==========================================================
+       4b. ROTA DIRETA OU INDIRETA
+       O pacote de h1 para h2 passa por cada equipamento; em cada
+       um aparece a linha da tabela usada e a decisão: indireta
+       (entrega ao próximo salto) até r3, onde a rede é conectada
+       e a entrega é direta, ao próprio h2.
+       Ciclo 14 s, sereno, repouso 10,6 a 13,2 s.
+       ========================================================== */
+    function montarDireta(svg, F) {
+        var g = svg.append('g'), y = F.vy(.1);
+        var T = topo5(g, F, y, { w: 76, h: 42, s: 17 });
+        txt(g, { x: T.xs[4], y: y + 36, s: 12, w: 700, f: MONO, c: COR.suave, t: '10.0.4.2' });
+        var D = [['0.0.0.0/0', 'via 10.0.1.1', 0], ['10.0.4.0/24', 'via 10.0.2.2', 0], ['10.0.4.0/24', 'via 10.0.3.2', 0], ['10.0.4.0/24', 'conectada: eth2', 1]];
+        var cw = F.W * .18, cy0 = F.vy(.24), chh = F.vy(.62) - cy0;
+        var cards = D.map(function (d, i) {
+            var c = g.append('g').attr('transform', 'translate(' + T.xs[i] + ',' + cy0 + ')');
+            c.append('line').attr('x1', 0).attr('x2', 0).attr('y1', -(cy0 - y - 22)).attr('y2', 0).attr('stroke', N(.3)).attr('stroke-dasharray', '3 4');
+            c.append('rect').attr('x', -cw / 2).attr('y', 0).attr('width', cw).attr('height', chh).attr('rx', 10).attr('fill', COR.fundo).attr('stroke', d[2] ? COR.marca : N(.35)).attr('stroke-width', 2);
+            txt(c, { y: 18, s: 11, w: 700, c: COR.fraco, t: 'tabela de ' + NOMES[i] });
+            txt(c, { y: chh * .36, s: 13, w: 800, f: MONO, c: COR.tinta, t: d[0] });
+            txt(c, { y: chh * .36 + 20, s: 12, w: 600, f: MONO, c: COR.suave, t: d[1] });
+            var b = c.append('g').attr('transform', 'translate(0,' + (chh - 24) + ')');
+            b.append('rect').attr('x', -cw / 2 + 10).attr('y', -13).attr('width', cw - 20).attr('height', 26).attr('rx', 13).attr('fill', d[2] ? COR.marca : COR.acento);
+            txt(b, { y: 1, s: 12, w: 800, c: COR.fundo, ls: 1, t: d[2] ? 'DIRETA' : 'INDIRETA' });
+            return { c: c, b: b };
+        });
+        var pac = pacote(g, 'para 10.0.4.2');
+        var ok = txt(g, { x: T.xs[4], y: F.vy(.36), s: 15, w: 800, c: COR.marca, t: 'entregue!' });
+        /* legendas */
+        function legenda(x, tit, l1, l2) {
+            var l = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.82) + ')');
+            var r = l.append('rect').attr('x', -F.W * .22).attr('y', -40).attr('width', F.W * .44).attr('height', 80).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.25)).attr('stroke-width', 2);
+            txt(l, { y: -18, s: 15, w: 800, c: COR.marca, t: tit });
+            txt(l, { y: 4, s: 13, w: 500, c: COR.tinta, t: l1 });
+            txt(l, { y: 22, s: 13, w: 500, c: COR.suave, t: l2 });
+            return r;
+        }
+        var lgI = legenda(F.W * .27, 'Indireta', 'o destino está em outra rede', 'entrega ao próximo salto (um roteador)');
+        var lgD = legenda(F.W * .73, 'Direta', 'o destino está numa rede conectada', 'entrega ao próprio destino');
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.2, 13.9);
+            g.attr('opacity', fa(t, 0, .8));
+            var u = 0, atual = -1;
+            D.forEach(function (d, i) {
+                var s = .8 + i * 2.4;
+                var kc = fa(c, s, s + .4) * (1 - sai), kb = fa(c, s + .6, s + .9) * (1 - sai);
+                cards[i].c.attr('opacity', kc);
+                cards[i].b.attr('opacity', kb).attr('transform', 'translate(0,' + (chh - 24) + ') scale(' + lp(1.25, 1, eO(kb)) + ')');
+                if (c >= s && c < s + 2.4) atual = d[2];
+                if (c >= s + 1.0) u = i + eIO(fa(c, s + 1.0, s + 2.2));
+            });
+            ir(pac, aoLongo(T.xs, u), y - 36);
+            pac.attr('opacity', (c >= .4 ? 1 : 0) * (1 - fa(c, 10.4, 10.8)));
+            ok.attr('opacity', fa(c, 10.2, 10.6) * (1 - sai));
+            T.eqs[4].select('.corpo').attr('stroke-width', 2.5 + 3 * Math.sin(Math.PI * fa(c, 10.0, 10.8)));
+            lgI.attr('stroke', atual === 0 ? COR.acento : N(.25)).attr('stroke-width', atual === 0 ? 3.5 : 2);
+            lgD.attr('stroke', atual === 1 || (c > 10.2 && c < 13.2) ? COR.marca : N(.25)).attr('stroke-width', atual === 1 || (c > 10.2 && c < 13.2) ? 3.5 : 2);
+        };
+    }
+
+    /* ==========================================================
+       5. ESCREVA A ROTA NO r1
+       Sem rota, o pacote cai no r1. A rota é digitada e entra na
+       tabela; o pacote passa pelo r1 e cai no r2, que não tem rota.
+       Ciclo 13 s, sereno, repouso 9,8 a 12,2 s.
+       ========================================================== */
+    function montarRota(svg, F) {
+        var g = svg.append('g');
+        var tTop = F.vy(.02), tH = 74;
+        terminal(g, F.W * .06, tTop, F.W * .88, tH, 'telnet r1');
+        var lin = g.append('text').attr('x', F.W * .08).attr('y', tTop + 50).attr('dominant-baseline', 'middle').attr('font-family', MONO).attr('font-size', 15).attr('font-weight', 600);
+        lin.append('tspan').attr('fill', COR.marca).text('r1(cfg)#');
+        var cmd = lin.append('tspan').attr('fill', COR.tinta);
+        var y = F.vy(.52), T = topo5(g, F, y, { w: 84, h: 46, s: 18 });
+        txt(g, { x: T.xs[4], y: y + 40, s: 12, w: 700, f: MONO, c: COR.suave, t: '10.0.4.2' });
+        /* mini-tabela do r1 */
+        var chip = g.append('g').attr('transform', 'translate(' + T.xs[1] + ',' + (y + 62) + ')');
+        chip.append('rect').attr('x', -96).attr('y', -15).attr('width', 192).attr('height', 30).attr('rx', 8).attr('fill', COR.marca);
+        txt(chip, { y: 1, s: 12, w: 800, f: MONO, c: COR.fundo, t: '10.0.4.0/24 → 10.0.2.2' });
+        var pac = pacote(g, 'para 10.0.4.2');
+        var cai1 = txt(g, { x: T.xs[1], y: F.vy(.92), s: 14, w: 700, c: COR.suave, t: 'r1: sem rota, descartado' });
+        var cai2 = txt(g, { x: T.xs[2], y: F.vy(.92), s: 14, w: 700, c: COR.marca, t: 'passou pelo r1; r2 ainda não tem rota' });
+        var CMD = 'ipv4 route v1 10.0.4.0 255.255.255.0 10.0.2.2';
+        return function (ms) {
+            var t = ms / 1000, c = t % 13;
+            g.attr('opacity', fa(t, 0, .8));
+            /* tentativa 1: cai no r1 */
+            var u = null, queda = 0;
+            if (c >= .8 && c < 3.4) { u = eO(fa(c, .8, 2.2)) * .72; queda = eI(fa(c, 2.6, 3.4)); }
+            if (c >= 6.6 && c < 9.8) { u = eO(fa(c, 6.6, 8.6)) * 1.72; queda = eI(fa(c, 9.0, 9.8)); }
+            pac.attr('opacity', u === null ? 0 : 1 - queda);
+            if (u !== null) ir(pac, aoLongo(T.xs, u), y - 40 + queda * 90);
+            cai1.attr('opacity', fa(c, 3.0, 3.4) * (1 - fa(c, 5.6, 6.0)));
+            cai2.attr('opacity', fa(c, 9.4, 9.8) * (1 - fa(c, 12.2, 12.8)));
+            digitar(cmd, CMD, fa(c, 3.8, 5.4));
+            lin.attr('opacity', 1 - fa(c, 12.2, 12.8));
+            var kc = eO(fa(c, 5.6, 6.2)) * (1 - fa(c, 12.2, 12.8));
+            chip.attr('opacity', kc).attr('transform', 'translate(' + T.xs[1] + ',' + (y + 62 + (1 - kc) * 20) + ')');
+            T.eqs[1].select('.corpo').attr('stroke-width', 2.5 + 3 * Math.sin(Math.PI * fa(c, 7.6, 8.2)));
+        };
+    }
+
+    /* ==========================================================
+       6. TODA IDA PRECISA DE VOLTA
+       O ping chega ao h2, mas a resposta cai no r3, que não sabe
+       voltar a 10.0.1.0. Com as rotas de volta, ida e volta fecham.
+       Ciclo 14 s, sereno, repouso 11,8 a 13,4 s.
+       ========================================================== */
+    function montarVolta(svg, F) {
+        var g = svg.append('g'), y = F.vy(.3);
+        var T = topo5(g, F, y, { w: 84, h: 46, s: 18 });
+        var chips = [[3, '10.0.1.0/24 → 10.0.3.1'], [2, '10.0.1.0/24 → 10.0.2.1']].map(function (p) {
+            var ch = g.append('g').attr('transform', 'translate(' + T.xs[p[0]] + ',' + (y + 52) + ')');
+            ch.append('rect').attr('x', -90).attr('y', -14).attr('width', 180).attr('height', 28).attr('rx', 8).attr('fill', COR.acento);
+            txt(ch, { y: 1, s: 11.5, w: 800, f: MONO, c: COR.fundo, t: p[1] });
+            return ch;
+        });
+        var ida = pacote(g, 'ping'), volta = pacote(g, 'eco', COR.acento);
+        var erro = txt(g, { x: T.xs[3], y: F.vy(.58), s: 14, w: 700, c: COR.marca, t: 'r3: 10.0.1.0? sem rota de volta' });
+        var yT = F.vy(.66), hT = F.vy(1) - yT;
+        terminal(g, F.W * .1, yT, F.W * .8, hT, 'telnet h1');
+        var ln = [0, 1].map(function (i) {
+            var e = g.append('text').attr('x', F.W * .12).attr('y', yT + 26 + (hT - 26) * (i + .5) / 2).attr('dominant-baseline', 'middle').attr('font-family', MONO).attr('font-size', 15).attr('font-weight', 600);
+            e.append('tspan').attr('fill', COR.marca).text('h1#');
+            e.append('tspan').attr('fill', COR.tinta).text('ping 10.0.4.2 vrf v1   ');
+            return { el: e, r: e.append('tspan').attr('font-weight', 800) };
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8));
+            var ui = null, uv = null, queda = 0;
+            if (c >= 1.0 && c < 4.0) ui = eIO(fa(c, 1.0, 4.0)) * 4;
+            if (c >= 7.6 && c < 9.6) ui = eIO(fa(c, 7.6, 9.6)) * 4;
+            if (c >= 4.3 && c < 5.9) { uv = 4 - eO(fa(c, 4.3, 5.0)) * 1; queda = eI(fa(c, 5.1, 5.9)); }
+            if (c >= 9.8 && c < 11.8) uv = 4 - eIO(fa(c, 9.8, 11.8)) * 4;
+            ida.attr('opacity', ui === null ? 0 : 1);
+            if (ui !== null) ir(ida, aoLongo(T.xs, ui), y - 40);
+            volta.attr('opacity', uv === null ? 0 : 1 - queda);
+            if (uv !== null) ir(volta, aoLongo(T.xs, uv), y + 40 + (uv === null ? 0 : queda * 70));
+            erro.attr('opacity', fa(c, 5.3, 5.7) * (1 - fa(c, 6.4, 6.8)));
+            chips.forEach(function (ch, i) { ch.attr('opacity', fa(c, 6.2 + i * .5, 6.6 + i * .5) * (1 - sai)); });
+            T.eqs[4].select('.corpo').attr('stroke-width', 2.5 + 3 * (Math.sin(Math.PI * fa(c, 3.8, 4.4)) + Math.sin(Math.PI * fa(c, 9.4, 10))));
+            var nf = Math.max(0, Math.min(5, Math.floor((c - 1.5) / .8) + 1));
+            ln[0].r.text(c >= 1.5 ? '.....'.slice(0, nf) : '').attr('fill', COR.suave);
+            ln[0].el.attr('opacity', (c >= .8 ? 1 : 0) * (1 - sai));
+            var no = Math.max(0, Math.min(5, Math.floor((c - 11.0) / .16) + 1));
+            ln[1].r.text(c >= 11.0 ? '!!!!!'.slice(0, no) : '').attr('fill', COR.marca);
+            ln[1].el.attr('opacity', (c >= 7.4 ? 1 : 0) * (1 - sai));
+        };
+    }
+
+    /* ==========================================================
+       7. SEIS ROTAS FECHAM A CONTA
+       Cada roteador conhece 2 redes e precisa de rota para as
+       outras 2: as 6 rotas vão sendo escritas; nos hosts, só a
+       rota padrão.
+       Ciclo 13 s, sereno, repouso 9,0 a 12,2 s.
+       ========================================================== */
+    function montarSeis(svg, F) {
+        var g = svg.append('g');
+        var R = [
+            { n: 'r1', con: [REDES[0], REDES[1]], est: [['10.0.3.0/30', '10.0.2.2'], ['10.0.4.0/24', '10.0.2.2']] },
+            { n: 'r2', con: [REDES[1], REDES[2]], est: [['10.0.1.0/24', '10.0.2.1'], ['10.0.4.0/24', '10.0.3.2']] },
+            { n: 'r3', con: [REDES[2], REDES[3]], est: [['10.0.1.0/24', '10.0.3.1'], ['10.0.2.0/30', '10.0.3.1']] }
+        ];
+        var cTop = F.vy(.02), cH = F.vy(.76) - cTop, cw = F.W * .29;
+        var linhas = [];
+        R.forEach(function (r, i) {
+            var cx = F.W * (.18 + i * .32), x0 = cx - cw / 2;
+            g.append('rect').attr('x', x0).attr('y', cTop).attr('width', cw).attr('height', cH).attr('rx', 14).attr('fill', COR.fundo).attr('stroke', COR.marca).attr('stroke-width', 2);
+            txt(g, { x: cx, y: cTop + 26, s: 22, w: 800, f: MONO, c: COR.marca, t: r.n });
+            var p = (cH - 60) / 6;
+            txt(g, { x: x0 + 14, y: cTop + 56, a: 'start', s: 12, w: 700, c: COR.fraco, t: 'conectadas' });
+            r.con.forEach(function (c, j) { txt(g, { x: x0 + 14, y: cTop + 56 + p * (j + .9), a: 'start', s: 13, w: 600, f: MONO, c: COR.suave, t: c }); });
+            var yE = cTop + 56 + p * 3;
+            txt(g, { x: x0 + 14, y: yE, a: 'start', s: 12, w: 700, c: COR.fraco, t: 'estáticas' });
+            r.est.forEach(function (e, j) {
+                var yy = yE + p * (j + .9);
+                g.append('rect').attr('x', x0 + 10).attr('y', yy - 14).attr('width', cw - 20).attr('height', 28).attr('rx', 7).attr('fill', 'none').attr('stroke', N(.3)).attr('stroke-dasharray', '5 5');
+                var l = g.append('g');
+                l.append('rect').attr('x', x0 + 10).attr('y', yy - 14).attr('width', cw - 20).attr('height', 28).attr('rx', 7).attr('fill', COR.marca);
+                txt(l, { x: cx, y: yy + 1, s: 12.5, w: 800, f: MONO, c: COR.fundo, t: e[0] + ' → ' + e[1] });
+                linhas.push(l);
+            });
+        });
+        var cont = txt(g, { x: F.W / 2, y: F.vy(.85), s: 17, w: 700, c: COR.tinta });
+        var hosts = txt(g, { x: F.W / 2, y: F.vy(.95), s: 14, w: 600, f: MONO, c: COR.suave, t: 'nos hosts, só a rota padrão:  h1 → 10.0.1.1 · h2 → 10.0.4.1' });
+        var ORD = [0, 1, 2, 3, 4, 5];
+        return function (ms) {
+            var t = ms / 1000, c = t % 13, sai = fa(c, 12.2, 12.9), n = 0;
+            g.attr('opacity', fa(t, 0, .8));
+            ORD.forEach(function (k) {
+                var on = fa(c, 1.2 + k * 1.1, 1.6 + k * 1.1) * (1 - sai);
+                if (on > .5) n++;
+                linhas[k].attr('opacity', on);
+            });
+            cont.text(n + ' de 6 rotas estáticas nos roteadores');
+            hosts.attr('opacity', fa(c, 8.4, 8.9) * (1 - sai));
+        };
+    }
+
+    /* ==========================================================
+       8. PASSAPORTE
+       O pacote cruza a topo2; cada salto carimba o passaporte e
+       o traceroute lista o mesmo caminho, salto a salto.
+       Ciclo 13 s, sereno, repouso 9,1 a 12,2 s.
+       ========================================================== */
+    function montarPassaporte(svg, F) {
+        var g = svg.append('g'), y = F.vy(.1);
+        var T = topo5(g, F, y, { w: 66, h: 36, s: 15 });
+        var pac = pacote(g, 'traceroute');
+        /* passaporte aberto */
+        var px = F.W * .05, pw = F.W * .5, pTop = F.vy(.28), pH = F.vy(.97) - pTop;
+        g.append('rect').attr('x', px).attr('y', pTop).attr('width', pw).attr('height', pH).attr('rx', 10).attr('fill', COR.fundo).attr('stroke', COR.acento).attr('stroke-width', 3);
+        g.append('line').attr('x1', px + pw / 2).attr('x2', px + pw / 2).attr('y1', pTop + 6).attr('y2', pTop + pH - 6).attr('stroke', N(.25)).attr('stroke-width', 2);
+        txt(g, { x: px + pw / 4, y: pTop + 22, s: 11, w: 800, c: COR.fraco, ls: 2, t: 'PASSAPORTE' });
+        txt(g, { x: px + pw / 4, y: pTop + 40, s: 13, w: 700, f: MONO, c: COR.suave, t: 'para 10.0.4.2' });
+        var HOP = [['r1', '10.0.1.1'], ['r2', '10.0.2.2'], ['r3', '10.0.3.2'], ['h2', '10.0.4.2']];
+        var pos = [[.25, .45], [.75, .3], [.75, .72], [.25, .8]];
+        var selos = HOP.map(function (h, i) {
+            var s = g.append('g');
+            s.append('rect').attr('x', -62).attr('y', -26).attr('width', 124).attr('height', 52).attr('rx', 10).attr('fill', 'none').attr('stroke', COR.marca).attr('stroke-width', 3);
+            txt(s, { y: -9, s: 12, w: 800, c: COR.marca, ls: 1, t: 'SALTO ' + (i + 1) });
+            txt(s, { y: 10, s: 13, w: 800, f: MONO, c: COR.marca, t: h[0] + ' · ' + h[1] });
+            return { g: s, x: px + pw * pos[i][0], y: lp(pTop, pTop + pH, pos[i][1]), r: (i % 2 ? 6 : -7) };
+        });
+        /* terminal */
+        var tx = F.W * .6, tw = F.W * .36;
+        terminal(g, tx, pTop, tw, pH, 'telnet h1');
+        txt(g, { x: tx + 14, y: pTop + 48, a: 'start', s: 13, w: 700, f: MONO, c: COR.marca, t: 'h1#traceroute 10.0.4.2 vrf v1' });
+        var sai = HOP.map(function (h, i) {
+            return txt(g, { x: tx + 20, y: pTop + 84 + i * 30, a: 'start', s: 15, w: 700, f: MONO, c: COR.tinta, t: (i + 1) + '   ' + h[1] });
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 13, fim = fa(c, 12.2, 12.9);
+            g.attr('opacity', fa(t, 0, .8));
+            var u = null;
+            HOP.forEach(function (h, i) {
+                var s0 = 1.0 + i * 1.9;
+                if (c >= s0 && c < s0 + 1.9) u = i + eIO(fa(c, s0, s0 + 1.2));
+                var ks = fa(c, s0 + 1.3, s0 + 1.6);
+                var esc = lp(1.4, 1, eO(ks));
+                selos[i].g.attr('transform', 'translate(' + selos[i].x + ',' + selos[i].y + ') rotate(' + selos[i].r + ') scale(' + esc + ')')
+                    .attr('opacity', ks * (1 - fim));
+                sai[i].attr('opacity', fa(c, s0 + 1.6, s0 + 1.9) * (1 - fim));
+                T.eqs[i + 1].select('.corpo').attr('stroke-width', 2.5 + 3 * Math.sin(Math.PI * fa(c, s0 + 1.1, s0 + 1.6)));
+            });
+            if (c >= 8.6) u = null;
+            pac.attr('opacity', u === null ? 0 : 1);
+            if (u !== null) ir(pac, aoLongo(T.xs, u), y + 38);
+        };
+    }
+
+    function ligar() {
+        var ETAPAS = ['IPs', 'ida', 'volta', 'show route', 'ping', 'traceroute'];
+        cena('stage-capa', function (s, F) { return montarTopo(s, F, .86); });
+        cena('stage-redes', montarRedes);
+        cena('stage-placas', montarPlacas);
+        cena('stage-tabela', montarTabela);
+        cena('stage-direta', montarDireta);
+        cena('stage-rota', montarRota);
+        cena('stage-volta', montarVolta);
+        cena('stage-seis', montarSeis);
+        cena('stage-passaporte', montarPassaporte);
+        cena('stage-fim', function (s, F) { return montarTopo(s, F, .14, ETAPAS); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+    else ligar();
+})();
+</script>
+
+
+<script>
+/* ==============================================================
+   Navegação slide a slide: setas, PageUp/Down e espaço.
+
+   As guardas importam: durante a EDIÇÃO (tecla E) e a PINTURA
+   (tecla P) o teclado pertence a esses modos. Sem isso, arrastar
+   um elemento com a seta trocaria de slide no meio da edição.
+   ============================================================== */
+(function () {
+    'use strict';
+    var secs = Array.prototype.slice.call(document.querySelectorAll('body > section'));
+    function atual() {
+        var meio = window.innerHeight / 2, achado = 0;
+        secs.forEach(function (s, i) {
+            var r = s.getBoundingClientRect();
+            if (r.top <= meio && r.bottom > meio) achado = i;
+        });
+        return achado;
+    }
+    function ir(d) {
+        var de = atual(), i = Math.max(0, Math.min(secs.length - 1, de + d));
+        if (i === de) return;
+        secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (document.body.classList.contains('me-on') || document.body.classList.contains('md-on')) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Spacebar'].indexOf(e.key) !== -1) { e.preventDefault(); ir(1); }
+        else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) !== -1) { e.preventDefault(); ir(-1); }
+    });
+
+    /* ---------- desenho (tecla P) pertence AO SLIDE ----------
+       O mira-draw pinta num <canvas> único, fixo sobre a janela: sem
+       isto, o traço feito num slide fica pairando sobre todos os outros,
+       como se você tivesse riscado a tela e não o slide.
+
+       Aqui os traços são guardados por slide e trocados junto com ele:
+       sai do slide, o desenho sai; volta, o desenho volta. Usa a API
+       pública `getShapes`/`setShapes` do mira-draw, sem tocar no módulo.
+
+       No palco do mira-remote o desenho é da shell (modelo global
+       sincronizado com o celular), então lá isto não se mete. */
+    var porSlide = {}, ultimo = -1;
+    function trocarDesenho() {
+        if (window.__MIRA_REMOTE_STAGE__) return;
+        var md = window.miraDraw;
+        if (!md || !md.getShapes || !md.setShapes) return;   // deck sem a caneta
+        var i = atual();
+        if (i === ultimo) return;
+        if (ultimo >= 0) porSlide[ultimo] = md.getShapes();  // guarda o que estava
+        ultimo = i;
+        md.setShapes(porSlide[i] || []);
+    }
+    window.addEventListener('load', function () { ultimo = atual(); });
+    window.addEventListener('scroll', trocarDesenho, { passive: true });
+})();
+</script>
+
+<script defer src="mira/mira-edit.js"></script>
+<script defer src="mira/mira-edit-free.js"></script>
+<script defer src="mira/mira-draw.js"></script>
+</body>
+</html>

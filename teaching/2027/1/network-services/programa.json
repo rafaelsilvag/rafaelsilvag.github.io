@@ -11,13 +11,17 @@
     "practiceHours": 46,
     "lessonCount": 60,
     "attendance": "[PREENCHER]",
-    "calendar": "Datas a definir conforme o calendário acadêmico.",
+    "calendar": "Cronograma proposto com base no calendário da graduação de 2027; compatibilizar as datas com a grade de horários da disciplina.",
     "durationNote": "Aulas enumeradas como unidades de planejamento, com duração de 1 ou 2 horas. A distribuição soma 72 horas; a duração e o agrupamento dos encontros serão definidos no calendário. Não corresponde a 60 horas-aula de duração idêntica.",
-    "evaluationNote": "Proposta de distribuição: 2 provas individuais e 3 trabalhos em grupo, totalizando 100 pontos. Datas, regras de recuperação, segunda chamada e aprovação serão definidas conforme as normas institucionais.",
+    "evaluationNote": "Três provas individuais e dois trabalhos em grupo, de 20 pontos cada: 100 pontos no semestre. Datas propostas conforme o calendário acadêmico de 2027.",
     "projectDescription": "A turma evoluirá uma aplicação web simples fornecida pelo professor. HTTP e DNS serão estudados primeiro no host ou em uma máquina virtual do laboratório. Depois, os mesmos serviços serão executados em Docker, integrados com Compose e banco de dados e usados no pipeline de CI/CD. A linguagem e o repositório da aplicação-base serão definidos para a turma.",
-    "methodology": "Aulas dialogadas e laboratórios orientados por problemas. Uma aplicação-base será fornecida pelo professor. HTTP e DNS serão estudados no host ou VM antes de Docker e Compose. Projeto incremental: T1 após Docker (aula 24), T2 após integrar os serviços (aula 38) e T3 com CI/CD, monitoramento e documentação. Git e testes desde o início; pipeline com GitHub Actions, build, registry, homologação e rollback. Duas provas individuais. Recursos: Linux, Git, HTTP, DNS, Docker, Compose, banco de dados, monitoramento e vídeos de apoio.",
-    "finalProjectNote": "O T3 ocupa quatro aulas: documentação e validação nas aulas 57 e 58; apresentações nas aulas 59 e 60, com entrega final na aula 60.",
-    "codeRepository": "https://github.com/rafaelsilvag/servicos-de-redes-2027-1"
+    "methodology": "Aulas dialogadas e laboratórios com aplicação-base. HTTP/DNS no host ou VM antes de Docker e Compose. Duas entregas incrementais: T1 com HTTP/DNS e Compose; T2 com ambiente integrado, CI/CD e monitoramento. Git e testes desde o início. Três provas individuais. Recursos: Linux, Git, HTTP, DNS, Docker, Compose, banco de dados, monitoramento e vídeos de apoio.",
+    "finalProjectNote": "O T2 ocupa as aulas 55–58: documentação e validação nas aulas 55 e 56; apresentações e entrega nas aulas 57 e 58. A Prova 3 encerra o percurso nas aulas 59 e 60.",
+    "codeRepository": "https://github.com/rafaelsilvag/servicos-de-redes-2027-1",
+    "calendarFile": "../../calendario_graduacao_2027.pdf",
+    "calendarSource": "teaching/2027/calendario_graduacao_2027.pdf",
+    "semesterStart": "2027-02-02",
+    "semesterEnd": "2027-07-01"
   },
   "units": [
     {
@@ -35,18 +39,18 @@
       "practice": 6
     },
     {
-      "title": "Docker e execução de serviços",
-      "start": 17,
-      "end": 24,
-      "theory": 4,
-      "practice": 6
-    },
-    {
       "title": "Prova 1",
-      "start": 25,
-      "end": 26,
+      "start": 17,
+      "end": 18,
       "theory": 2,
       "practice": 0
+    },
+    {
+      "title": "Docker e execução de serviços",
+      "start": 19,
+      "end": 26,
+      "theory": 4,
+      "practice": 6
     },
     {
       "title": "Docker Compose e integração de serviços",
@@ -63,10 +67,17 @@
       "practice": 5
     },
     {
-      "title": "CI/CD de aplicações com containers",
+      "title": "Prova 2",
       "start": 39,
+      "end": 40,
+      "theory": 2,
+      "practice": 0
+    },
+    {
+      "title": "CI/CD de aplicações com containers",
+      "start": 41,
       "end": 50,
-      "theory": 4,
+      "theory": 2,
       "practice": 11
     },
     {
@@ -77,18 +88,18 @@
       "practice": 5
     },
     {
-      "title": "Prova 2",
-      "start": 55,
-      "end": 56,
-      "theory": 2,
-      "practice": 0
-    },
-    {
       "title": "Projeto final e apresentação",
-      "start": 57,
-      "end": 60,
+      "start": 55,
+      "end": 58,
       "theory": 0,
       "practice": 4
+    },
+    {
+      "title": "Prova 3",
+      "start": 59,
+      "end": 60,
+      "theory": 2,
+      "practice": 0
     }
   ],
   "lessons": [
@@ -350,6 +361,38 @@
     },
     {
       "number": 17,
+      "title": "Prova 1: fundamentos de redes e HTTP/DNS - parte 1",
+      "objective": "Demonstrar domínio individual de redes, endereçamento e serviços HTTP/DNS.",
+      "tasks": [
+        "Revisar as aulas 1 a 16.",
+        "Resolver a avaliação individual, justificando cálculos de rede e decisões de configuração.",
+        "Interpretar cenários de falha de conectividade, resolução DNS e resposta HTTP."
+      ],
+      "deliverable": "P1: uma única prova realizada em duas aulas.",
+      "type": "Teórica",
+      "hours": 1,
+      "unit": 3,
+      "presentation": "aula-17.html",
+      "activity": "atividade-17.html"
+    },
+    {
+      "number": 18,
+      "title": "Prova 1: fundamentos de redes e HTTP/DNS - parte 2",
+      "objective": "Demonstrar domínio individual de redes, endereçamento e serviços HTTP/DNS.",
+      "tasks": [
+        "Revisar as aulas 1 a 16.",
+        "Resolver a avaliação individual, justificando cálculos de rede e decisões de configuração.",
+        "Interpretar cenários de falha de conectividade, resolução DNS e resposta HTTP."
+      ],
+      "deliverable": "P1: uma única prova realizada em duas aulas.",
+      "type": "Teórica",
+      "hours": 1,
+      "unit": 3,
+      "presentation": "aula-18.html",
+      "activity": "atividade-18.html"
+    },
+    {
+      "number": 19,
       "title": "Containers e virtualização leve",
       "objective": "Explicar a relação entre imagem, processo, container e host.",
       "tasks": [
@@ -360,12 +403,12 @@
       "deliverable": "Diagrama comparativo e sequência do ciclo de vida.",
       "type": "Teórica",
       "hours": 2,
-      "unit": 3,
-      "presentation": "aula-17.html",
-      "activity": "atividade-17.html"
+      "unit": 4,
+      "presentation": "aula-19.html",
+      "activity": "atividade-19.html"
     },
     {
-      "number": 18,
+      "number": 20,
       "title": "Imagens, tags e registries",
       "objective": "Selecionar e identificar imagens de forma reproduzível.",
       "tasks": [
@@ -376,12 +419,12 @@
       "deliverable": "Inventário de imagens e estratégia de versionamento.",
       "type": "Teórica",
       "hours": 1,
-      "unit": 3,
-      "presentation": "aula-18.html",
-      "activity": "atividade-18.html"
+      "unit": 4,
+      "presentation": "aula-20.html",
+      "activity": "atividade-20.html"
     },
     {
-      "number": 19,
+      "number": 21,
       "title": "Execução e inspeção de containers",
       "objective": "Executar serviços e coletar informações úteis para diagnóstico.",
       "tasks": [
@@ -392,12 +435,12 @@
       "deliverable": "Roteiro de execução com evidências de inspeção.",
       "type": "Prática",
       "hours": 1,
-      "unit": 3,
-      "presentation": "aula-19.html",
-      "activity": "atividade-19.html"
+      "unit": 4,
+      "presentation": "aula-21.html",
+      "activity": "atividade-21.html"
     },
     {
-      "number": 20,
+      "number": 22,
       "title": "Dockerfile e construção de imagens",
       "objective": "Construir uma imagem de aplicação com contexto controlado.",
       "tasks": [
@@ -408,12 +451,12 @@
       "deliverable": "Dockerfile, .dockerignore e registro do build.",
       "type": "Prática",
       "hours": 1,
-      "unit": 3,
-      "presentation": "aula-20.html",
-      "activity": "atividade-20.html"
+      "unit": 4,
+      "presentation": "aula-22.html",
+      "activity": "atividade-22.html"
     },
     {
-      "number": 21,
+      "number": 23,
       "title": "Redes Docker e publicação de portas",
       "objective": "Distinguir conectividade entre containers de acesso pela máquina cliente.",
       "tasks": [
@@ -424,12 +467,12 @@
       "deliverable": "Diagrama de redes e tabela de portas necessárias.",
       "type": "Teórica",
       "hours": 1,
-      "unit": 3,
-      "presentation": "aula-21.html",
-      "activity": "atividade-21.html"
+      "unit": 4,
+      "presentation": "aula-23.html",
+      "activity": "atividade-23.html"
     },
     {
-      "number": 22,
+      "number": 24,
       "title": "Redes Docker e comunicação entre serviços",
       "objective": "Reproduzir em containers a conectividade dos serviços HTTP e DNS já estudados.",
       "tasks": [
@@ -440,12 +483,12 @@
       "deliverable": "Diagrama das redes Docker e evidências de conectividade.",
       "type": "Prática",
       "hours": 1,
-      "unit": 3,
-      "presentation": "aula-22.html",
-      "activity": "atividade-22.html"
+      "unit": 4,
+      "presentation": "aula-24.html",
+      "activity": "atividade-24.html"
     },
     {
-      "number": 23,
+      "number": 25,
       "title": "Volumes, configuração e boas práticas",
       "objective": "Manter dados e configuração fora da camada efêmera do container.",
       "tasks": [
@@ -456,54 +499,22 @@
       "deliverable": "Roteiro de persistência e checklist de boas práticas.",
       "type": "Prática",
       "hours": 1,
-      "unit": 3,
-      "presentation": "aula-23.html",
-      "activity": "atividade-23.html"
-    },
-    {
-      "number": 24,
-      "title": "Trabalho 1: aplicação e serviços em containers",
-      "objective": "Demonstrar o ambiente inicial em Docker, reutilizando os conhecimentos de HTTP, DNS e IPv4.",
-      "tasks": [
-        "Entregar Dockerfile, plano IPv4 e instruções de execução da aplicação e dos serviços em containers.",
-        "Demonstrar comunicação por nome, acesso HTTP, consulta DNS e persistência do serviço que a exigir.",
-        "Executar testes e explicar uma falha diagnosticada e corrigida."
-      ],
-      "deliverable": "T1: imagem, rede, persistência, testes e demonstração do ambiente em Docker.",
-      "type": "Prática",
-      "hours": 2,
-      "unit": 3,
-      "presentation": "aula-24.html",
-      "activity": "atividade-24.html"
-    },
-    {
-      "number": 25,
-      "title": "Prova 1: fundamentos, HTTP/DNS e Docker - parte 1",
-      "objective": "Demonstrar domínio individual dos fundamentos de redes, dos serviços HTTP/DNS e do Docker.",
-      "tasks": [
-        "Revisar previamente os objetivos das aulas 1 a 24.",
-        "Resolver a avaliação individual conforme orientação em sala.",
-        "Justificar os cálculos de endereçamento e as decisões de configuração de serviços."
-      ],
-      "deliverable": "P1, etapa 1: instrumento disponibilizado pelo professor em sala.",
-      "type": "Teórica",
-      "hours": 1,
       "unit": 4,
       "presentation": "aula-25.html",
       "activity": "atividade-25.html"
     },
     {
       "number": 26,
-      "title": "Prova 1: fundamentos, HTTP/DNS e Docker - parte 2",
-      "objective": "Concluir a avaliação individual sobre serviços e sua execução em containers.",
+      "title": "Laboratório Docker: aplicação e serviços em containers",
+      "objective": "Consolidar imagens, redes e persistência para a composição dos serviços.",
       "tasks": [
-        "Interpretar cenários de falha de rede, resolução de nomes, HTTP e execução de containers.",
-        "Justificar as escolhas de portas, imagens, redes e persistência.",
-        "Concluir a mesma prova e registrar dúvidas para a devolutiva."
+        "Executar a aplicação-base e os serviços em containers.",
+        "Testar comunicação por nome, publicação de portas e persistência.",
+        "Registrar configurações, testes e falhas corrigidas para o Trabalho 1."
       ],
-      "deliverable": "P1, etapa 2: conclusão da mesma prova, sem nova pontuação.",
-      "type": "Teórica",
-      "hours": 1,
+      "deliverable": "Registro formativo do ambiente Docker, sem nova avaliação pontuada.",
+      "type": "Prática",
+      "hours": 2,
       "unit": 4,
       "presentation": "aula-26.html",
       "activity": "atividade-26.html"
@@ -590,14 +601,14 @@
     },
     {
       "number": 32,
-      "title": "Testes, prontidão e diagnóstico no Compose",
-      "objective": "Validar a composição dos serviços e registrar um procedimento reproduzível de operação.",
+      "title": "Trabalho 1: HTTP/DNS e aplicação com Compose",
+      "objective": "Entregar uma implantação reproduzível dos serviços e da aplicação.",
       "tasks": [
-        "Validar a configuração e recriar o ambiente de laboratório.",
-        "Testar healthchecks, resolução de nomes e acesso HTTP após a inicialização.",
-        "Analisar os logs e a devolutiva da Prova 1 para corrigir falhas e aprimorar o roteiro."
+        "Entregar o arquivo Compose, as imagens e a configuração de exemplo.",
+        "Demonstrar acesso HTTP pelo nome, redes internas, portas e persistência.",
+        "Executar os testes e apresentar as contribuições individuais."
       ],
-      "deliverable": "Compose reproduzível, testes e guia de diagnóstico.",
+      "deliverable": "T1: ambiente HTTP/DNS e aplicação com Docker Compose, testes e documentação.",
       "type": "Prática",
       "hours": 2,
       "unit": 5,
@@ -686,14 +697,14 @@
     },
     {
       "number": 38,
-      "title": "Trabalho 2: ambiente integrado com Compose",
-      "objective": "Demonstrar integração funcional de HTTP, DNS e persistência.",
+      "title": "Laboratório integrado: HTTP, DNS, aplicação e banco",
+      "objective": "Validar a integração dos serviços e a persistência dos dados.",
       "tasks": [
-        "Entregar o Compose completo e instruções de configuração.",
-        "Demonstrar resolução de nome, acesso web e gravação persistente.",
-        "Executar testes e explicar um incidente reproduzido e corrigido."
+        "Integrar o banco à aplicação pela rede interna.",
+        "Executar gravação, leitura e recriação dos containers sem perda dos dados esperados.",
+        "Registrar testes e diagnóstico antes da Prova 2."
       ],
-      "deliverable": "T2: repositório integrado, testes e demonstração.",
+      "deliverable": "Ambiente integrado e relatório formativo de testes.",
       "type": "Prática",
       "hours": 2,
       "unit": 6,
@@ -702,6 +713,38 @@
     },
     {
       "number": 39,
+      "title": "Prova 2: Docker, Compose e integração - parte 1",
+      "objective": "Demonstrar domínio individual da composição de serviços e dos dados.",
+      "tasks": [
+        "Revisar as aulas 19 a 38.",
+        "Interpretar imagens, redes, volumes, portas, dependências e integração com o banco.",
+        "Justificar testes, persistência e correção de falhas."
+      ],
+      "deliverable": "P2: uma única prova realizada em duas aulas.",
+      "type": "Teórica",
+      "hours": 1,
+      "unit": 7,
+      "presentation": "aula-39.html",
+      "activity": "atividade-39.html"
+    },
+    {
+      "number": 40,
+      "title": "Prova 2: Docker, Compose e integração - parte 2",
+      "objective": "Demonstrar domínio individual da composição de serviços e dos dados.",
+      "tasks": [
+        "Revisar as aulas 19 a 38.",
+        "Interpretar imagens, redes, volumes, portas, dependências e integração com o banco.",
+        "Justificar testes, persistência e correção de falhas."
+      ],
+      "deliverable": "P2: uma única prova realizada em duas aulas.",
+      "type": "Teórica",
+      "hours": 1,
+      "unit": 7,
+      "presentation": "aula-40.html",
+      "activity": "atividade-40.html"
+    },
+    {
+      "number": 41,
       "title": "CI/CD: integração, entrega e implantação contínuas",
       "objective": "Relacionar mudanças no código ao ciclo automatizado de validação e entrega.",
       "tasks": [
@@ -711,13 +754,13 @@
       ],
       "deliverable": "Diagrama do pipeline e plano do projeto final.",
       "type": "Teórica",
-      "hours": 2,
-      "unit": 7,
-      "presentation": "aula-39.html",
-      "activity": "atividade-39.html"
+      "hours": 1,
+      "unit": 8,
+      "presentation": "aula-41.html",
+      "activity": "atividade-41.html"
     },
     {
-      "number": 40,
+      "number": 42,
       "title": "GitHub Actions: primeiro workflow de CI",
       "objective": "Executar uma validação automática a cada alteração proposta no código.",
       "tasks": [
@@ -728,12 +771,12 @@
       "deliverable": "Workflow de CI com execução aprovada e falha documentada.",
       "type": "Prática",
       "hours": 1,
-      "unit": 7,
-      "presentation": "aula-40.html",
-      "activity": "atividade-40.html"
+      "unit": 8,
+      "presentation": "aula-42.html",
+      "activity": "atividade-42.html"
     },
     {
-      "number": 41,
+      "number": 43,
       "title": "Estratégia de testes e critérios de qualidade",
       "objective": "Definir verificações que impeçam a entrega de um ambiente defeituoso.",
       "tasks": [
@@ -744,12 +787,12 @@
       "deliverable": "Matriz de testes e critérios de aprovação do pipeline.",
       "type": "Teórica",
       "hours": 1,
-      "unit": 7,
-      "presentation": "aula-41.html",
-      "activity": "atividade-41.html"
+      "unit": 8,
+      "presentation": "aula-43.html",
+      "activity": "atividade-43.html"
     },
     {
-      "number": 42,
+      "number": 44,
       "title": "Testes Compose no pipeline",
       "objective": "Validar os serviços em um ambiente automatizado e temporário.",
       "tasks": [
@@ -759,42 +802,10 @@
       ],
       "deliverable": "Pipeline com testes de integração e limpeza garantida.",
       "type": "Prática",
-      "hours": 1,
-      "unit": 7,
-      "presentation": "aula-42.html",
-      "activity": "atividade-42.html"
-    },
-    {
-      "title": "Testes dos serviços e evidências do pipeline",
-      "objective": "Organizar verificações automatizadas de HTTP, DNS e banco com resultados rastreáveis.",
-      "tasks": [
-        "Definir os resultados esperados para resolução DNS, resposta HTTP e operação de dados.",
-        "Executar os testes em ambiente Compose isolado para cada execução.",
-        "Guardar relatórios e logs que permitam distinguir falha de rede, serviço e aplicação."
-      ],
-      "deliverable": "Suite de testes com relatórios e logs por execução.",
-      "number": 43,
-      "presentation": "aula-43.html",
-      "activity": "atividade-43.html",
-      "type": "Prática",
-      "hours": 1,
-      "unit": 7
-    },
-    {
-      "title": "Falhas controladas e bloqueio de integração",
-      "objective": "Demonstrar que a integração contínua impede a entrega de uma alteração defeituosa.",
-      "tasks": [
-        "Criar uma alteração controlada que provoque falha de teste.",
-        "Demonstrar que o workflow falha e não publica um artefato aprovado.",
-        "Corrigir a alteração e comparar as evidências das duas execuções."
-      ],
-      "deliverable": "Demonstração de falha e correção no pipeline, com evidências versionadas.",
-      "number": 44,
-      "presentation": "aula-44.html",
-      "activity": "atividade-44.html",
-      "type": "Prática",
       "hours": 2,
-      "unit": 7
+      "unit": 8,
+      "presentation": "aula-44.html",
+      "activity": "atividade-44.html"
     },
     {
       "number": 45,
@@ -806,9 +817,9 @@
         "Registrar metadados que permitam localizar a origem do artefato."
       ],
       "deliverable": "Imagem construída pelo pipeline com identificação rastreável.",
-      "type": "Teórica",
+      "type": "Prática",
       "hours": 1,
-      "unit": 7,
+      "unit": 8,
       "presentation": "aula-45.html",
       "activity": "atividade-45.html"
     },
@@ -824,7 +835,7 @@
       "deliverable": "Artefato publicado e registro das permissões utilizadas.",
       "type": "Prática",
       "hours": 1,
-      "unit": 7,
+      "unit": 8,
       "presentation": "aula-46.html",
       "activity": "atividade-46.html"
     },
@@ -840,7 +851,7 @@
       "deliverable": "Roteiro de entrega e evidências da validação em homologação.",
       "type": "Prática",
       "hours": 1,
-      "unit": 7,
+      "unit": 8,
       "presentation": "aula-47.html",
       "activity": "atividade-47.html"
     },
@@ -856,7 +867,7 @@
       "deliverable": "Procedimento de release e rollback testado.",
       "type": "Prática",
       "hours": 1,
-      "unit": 7,
+      "unit": 8,
       "presentation": "aula-48.html",
       "activity": "atividade-48.html"
     },
@@ -871,8 +882,8 @@
       ],
       "deliverable": "Checklist de segurança e resultado da análise da imagem.",
       "type": "Prática",
-      "hours": 1,
-      "unit": 7,
+      "hours": 2,
+      "unit": 8,
       "presentation": "aula-49.html",
       "activity": "atividade-49.html"
     },
@@ -888,7 +899,7 @@
       "deliverable": "Histórico completo de uma entrega e de um bloqueio por falha.",
       "type": "Prática",
       "hours": 2,
-      "unit": 7,
+      "unit": 8,
       "presentation": "aula-50.html",
       "activity": "atividade-50.html"
     },
@@ -904,7 +915,7 @@
       "deliverable": "Plano de monitoramento e primeiras métricas coletadas.",
       "type": "Prática",
       "hours": 1,
-      "unit": 8,
+      "unit": 9,
       "presentation": "aula-51.html",
       "activity": "atividade-51.html"
     },
@@ -920,7 +931,7 @@
       "deliverable": "Painel e evidência de acionamento do alerta.",
       "type": "Prática",
       "hours": 1,
-      "unit": 8,
+      "unit": 9,
       "presentation": "aula-52.html",
       "activity": "atividade-52.html"
     },
@@ -936,7 +947,7 @@
       "deliverable": "Relatório de incidente com linha do tempo e recuperação.",
       "type": "Prática",
       "hours": 1,
-      "unit": 8,
+      "unit": 9,
       "presentation": "aula-53.html",
       "activity": "atividade-53.html"
     },
@@ -952,41 +963,9 @@
       "deliverable": "Documentação revisada e checklist de estudo.",
       "type": "Prática",
       "hours": 2,
-      "unit": 8,
+      "unit": 9,
       "presentation": "aula-54.html",
       "activity": "atividade-54.html"
-    },
-    {
-      "number": 55,
-      "title": "Prova 2: integração e CI/CD - parte 1",
-      "objective": "Demonstrar compreensão individual dos serviços integrados e do pipeline.",
-      "tasks": [
-        "Revisar previamente os objetivos das aulas 27 a 54 e suas dependências.",
-        "Resolver a avaliação individual conforme orientação em sala.",
-        "Justificar decisões de integração, testes e persistência."
-      ],
-      "deliverable": "P2, etapa 1: instrumento disponibilizado pelo professor em sala.",
-      "type": "Teórica",
-      "hours": 1,
-      "unit": 9,
-      "presentation": "aula-55.html",
-      "activity": "atividade-55.html"
-    },
-    {
-      "number": 56,
-      "title": "Prova 2: integração e CI/CD - parte 2",
-      "objective": "Analisar falhas e decisões de entrega no ambiente de serviços.",
-      "tasks": [
-        "Interpretar cenários de pipeline, monitoração e indisponibilidade.",
-        "Justificar estratégia de recuperação e rollback.",
-        "Concluir a mesma avaliação e registrar dúvidas para a devolutiva."
-      ],
-      "deliverable": "P2, etapa 2: conclusão da mesma prova, sem nova pontuação.",
-      "type": "Teórica",
-      "hours": 1,
-      "unit": 9,
-      "presentation": "aula-56.html",
-      "activity": "atividade-56.html"
     },
     {
       "title": "Documentação operacional e preparação da release final",
@@ -996,10 +975,10 @@
         "Documentar persistência, testes, monitoramento e procedimento de recuperação.",
         "Identificar a release candidata e conferir a rastreabilidade até a revisão de código."
       ],
-      "deliverable": "Documentação operacional e release candidata do T3.",
-      "number": 57,
-      "presentation": "aula-57.html",
-      "activity": "atividade-57.html",
+      "deliverable": "Documentação operacional e release candidata do T2.",
+      "number": 55,
+      "presentation": "aula-55.html",
+      "activity": "atividade-55.html",
       "type": "Prática",
       "hours": 1,
       "unit": 10
@@ -1012,158 +991,170 @@
         "Executar testes de fumaça, monitoramento, diagnóstico e rollback.",
         "Planejar a demonstração e as responsabilidades individuais da equipe."
       ],
-      "deliverable": "Checklist de validação e roteiro de demonstração do T3.",
-      "number": 58,
-      "presentation": "aula-58.html",
-      "activity": "atividade-58.html",
+      "deliverable": "Checklist de validação e roteiro de demonstração do T2.",
+      "number": 56,
+      "presentation": "aula-56.html",
+      "activity": "atividade-56.html",
       "type": "Prática",
       "hours": 1,
       "unit": 10
     },
     {
-      "number": 59,
+      "number": 57,
       "title": "Projeto final: apresentação do ambiente - sessão 1",
       "objective": "Apresentar a arquitetura e a operação do ambiente desenvolvido.",
       "tasks": [
-        "Conferir a documentação e a release validadas nas aulas 57 e 58.",
+        "Conferir a documentação e a release validadas nas aulas 55 e 56.",
         "Iniciar apresentações das equipes conforme ordem definida pelo professor.",
         "Demonstrar serviços, pipeline e diagnóstico com participação individual."
       ],
-      "deliverable": "T3: documentação final e primeira sessão de demonstrações.",
+      "deliverable": "T2: documentação final e primeira sessão de demonstrações.",
       "type": "Prática",
       "hours": 1,
       "unit": 10,
+      "presentation": "aula-57.html",
+      "activity": "atividade-57.html"
+    },
+    {
+      "number": 58,
+      "title": "Trabalho 2: entrega e apresentações finais",
+      "objective": "Comprovar a entrega do ambiente e refletir sobre o processo de desenvolvimento.",
+      "tasks": [
+        "Concluir apresentações das equipes e a demonstração de CI/CD.",
+        "Entregar a release final com testes, monitoramento e rollback documentados.",
+        "Entregar a release final do Trabalho 2 e registrar as melhorias propostas."
+      ],
+      "deliverable": "T2: entrega única da versão final e conclusão das apresentações.",
+      "type": "Prática",
+      "hours": 1,
+      "unit": 10,
+      "presentation": "aula-58.html",
+      "activity": "atividade-58.html"
+    },
+    {
+      "number": 59,
+      "title": "Prova 3: CI/CD, monitoramento e recuperação - parte 1",
+      "objective": "Avaliar individualmente o ciclo de entrega e operação do ambiente.",
+      "tasks": [
+        "Revisar as aulas 41 a 58.",
+        "Analisar testes automatizados, build, publicação, homologação e rollback.",
+        "Diagnosticar incidentes usando logs, métricas e alertas."
+      ],
+      "deliverable": "P3: uma única prova realizada em duas aulas.",
+      "type": "Teórica",
+      "hours": 1,
+      "unit": 11,
       "presentation": "aula-59.html",
       "activity": "atividade-59.html"
     },
     {
       "number": 60,
-      "title": "Trabalho 3: apresentações finais e encerramento",
-      "objective": "Comprovar a entrega do ambiente e refletir sobre o processo de desenvolvimento.",
+      "title": "Prova 3: CI/CD, monitoramento e recuperação - parte 2",
+      "objective": "Avaliar individualmente o ciclo de entrega e operação do ambiente.",
       "tasks": [
-        "Concluir apresentações das equipes e a demonstração de CI/CD.",
-        "Entregar a release final com testes, monitoramento e rollback documentados.",
-        "Participar da devolutiva da Prova 2 e registrar melhorias futuras."
+        "Revisar as aulas 41 a 58.",
+        "Analisar testes automatizados, build, publicação, homologação e rollback.",
+        "Diagnosticar incidentes usando logs, métricas e alertas."
       ],
-      "deliverable": "T3: entrega única da versão final e conclusão das apresentações.",
-      "type": "Prática",
+      "deliverable": "P3: uma única prova realizada em duas aulas.",
+      "type": "Teórica",
       "hours": 1,
-      "unit": 10,
+      "unit": 11,
       "presentation": "aula-60.html",
       "activity": "atividade-60.html"
     }
   ],
   "assessments": [
     {
-      "code": "T1",
-      "title": "Aplicação em containers: rede, imagem e persistência",
-      "lessons": "24",
-      "points": 15,
-      "kind": "Trabalho em grupo",
-      "criteria": [
-        [
-          "Planejamento IPv4 e diagrama",
-          3
-        ],
-        [
-          "Imagem, execução e conectividade",
-          5
-        ],
-        [
-          "Persistência e testes",
-          4
-        ],
-        [
-          "Documentação e demonstração individual",
-          3
-        ]
-      ]
-    },
-    {
       "code": "P1",
-      "title": "Fundamentos de redes, HTTP/DNS e Docker",
-      "lessons": "25 e 26",
-      "points": 20,
       "kind": "Prova individual",
+      "date": "2027-03-16",
+      "semester": 1,
+      "startLesson": 17,
+      "endLesson": 18,
+      "lessons": "17 a 18",
+      "title": "Fundamentos de redes, IPv4 e serviços HTTP/DNS",
+      "points": 20,
       "criteria": [
         [
-          "IPv4 e diagnóstico de conectividade",
-          6
+          "IPv4, portas e diagnóstico",
+          10
         ],
         [
           "HTTP, DNS e proxy reverso",
-          8
-        ],
-        [
-          "Docker, redes e persistência",
-          6
+          10
         ]
       ]
     },
     {
-      "code": "T2",
-      "title": "Ambiente integrado com Compose",
-      "lessons": "38",
-      "points": 20,
+      "code": "T1",
       "kind": "Trabalho em grupo",
+      "date": "2027-04-13",
+      "semester": 1,
+      "startLesson": 32,
+      "endLesson": 32,
+      "lessons": "32",
+      "title": "HTTP/DNS e aplicação com Docker Compose",
+      "points": 20,
       "criteria": [
         [
-          "Integração HTTP, DNS, aplicação e banco",
-          8
+          "Integração HTTP/DNS e aplicação",
+          6
         ],
         [
-          "Redes, dependências e persistência",
-          4
+          "Docker/Compose, redes e persistência",
+          6
         ],
         [
           "Testes e diagnóstico",
           4
         ],
         [
-          "Documentação e demonstração individual",
+          "Documentação e participação individual",
           4
         ]
-      ]
+      ],
+      "topic": 4
     },
     {
       "code": "P2",
-      "title": "Compose, integração, CI/CD e monitoramento",
-      "lessons": "55 e 56",
-      "points": 20,
       "kind": "Prova individual",
+      "date": "2027-05-18",
+      "semester": 1,
+      "startLesson": 39,
+      "endLesson": 40,
+      "lessons": "39 a 40",
+      "title": "Docker, Compose, banco de dados e integração de serviços",
+      "points": 20,
       "criteria": [
         [
-          "Compose, banco de dados e integração",
-          7
+          "Docker e composição dos serviços",
+          10
         ],
         [
-          "Pipeline, testes, entrega e rollback",
-          8
-        ],
-        [
-          "Monitoramento e diagnóstico",
-          5
+          "Banco, persistência e integração",
+          10
         ]
       ]
     },
     {
-      "code": "T3",
-      "title": "Projeto final com CI/CD e monitoramento",
-      "lessons": "57 a 60 (entrega na aula 60)",
-      "points": 25,
+      "code": "T2",
       "kind": "Trabalho em grupo",
+      "date": "2027-06-15",
+      "semester": 1,
+      "startLesson": 55,
+      "endLesson": 58,
+      "lessons": "55 a 58",
+      "title": "Projeto final com CI/CD, monitoramento e recuperação",
+      "points": 20,
       "criteria": [
         [
-          "CI com testes que bloqueiam falhas",
-          7
+          "CI e testes que bloqueiam falhas",
+          6
         ],
         [
-          "Build, registry e entrega rastreável",
-          5
-        ],
-        [
-          "Validação em homologação e rollback",
-          4
+          "Build, entrega e rollback",
+          6
         ],
         [
           "Monitoramento e diagnóstico",
@@ -1171,7 +1162,29 @@
         ],
         [
           "Documentação e apresentação individual",
-          5
+          4
+        ]
+      ],
+      "topic": 8
+    },
+    {
+      "code": "P3",
+      "kind": "Prova individual",
+      "date": "2027-06-22",
+      "semester": 1,
+      "startLesson": 59,
+      "endLesson": 60,
+      "lessons": "59 a 60",
+      "title": "CI/CD, testes, homologação, rollback, monitoramento e diagnóstico",
+      "points": 20,
+      "criteria": [
+        [
+          "Pipeline, testes e entrega",
+          10
+        ],
+        [
+          "Monitoramento, diagnóstico e recuperação",
+          10
         ]
       ]
     }
@@ -1254,8 +1267,8 @@
     },
     {
       "number": 3,
-      "start": 17,
-      "end": 24,
+      "start": 19,
+      "end": 26,
       "title": "Docker e execução de serviços",
       "subtopics": [
         "Containers, imagens e Dockerfile",
@@ -1265,9 +1278,9 @@
       "tasks": [
         "Construir a imagem da aplicação-base e executar os serviços HTTP/DNS em containers.",
         "Validar redes, acesso por nome, portas publicadas e persistência.",
-        "Entregar o T1 na aula 24, com documentação e demonstração individual."
+        "Documentar o ambiente em Docker como preparação para a composição dos serviços."
       ],
-      "deliverable": "T1: aplicação e serviços em Docker, plano de rede, persistência e testes.",
+      "deliverable": "Ambiente Docker, plano de rede, persistência e testes formativos.",
       "theory": 4,
       "practice": 6,
       "presentation": "topico-03.html",
@@ -1293,9 +1306,9 @@
       "tasks": [
         "Converter o ambiente de serviços já estudado para um arquivo Compose reproduzível.",
         "Configurar redes, volumes, portas, dependências e critérios de prontidão.",
-        "Recriar o ambiente e executar testes de resolução DNS e acesso HTTP."
+        "Entregar o T1 na aula 32, com testes HTTP/DNS, documentação e demonstração individual."
       ],
-      "deliverable": "Ambiente Compose de HTTP/DNS e aplicação, com testes e roteiro operacional.",
+      "deliverable": "T1: HTTP/DNS e aplicação integrados com Docker Compose.",
       "theory": 2,
       "practice": 5,
       "presentation": "topico-04.html",
@@ -1314,9 +1327,9 @@
       "tasks": [
         "Integrar o banco à aplicação-base e validar persistência e permissões de acesso.",
         "Executar testes de dados em um ambiente controlado de Compose.",
-        "Entregar o T2 demonstrando o fluxo completo do cliente até os dados."
+        "Validar o ambiente completo e registrar os testes como preparação para a Prova 2."
       ],
-      "deliverable": "T2: ambiente integrado, testes, documentação e demonstração.",
+      "deliverable": "Ambiente com banco de dados integrado e relatório formativo de testes.",
       "theory": 2,
       "practice": 5,
       "presentation": "topico-05.html",
@@ -1324,7 +1337,7 @@
     },
     {
       "number": 6,
-      "start": 39,
+      "start": 41,
       "end": 50,
       "title": "CI/CD de aplicações com containers",
       "subtopics": [
@@ -1338,7 +1351,7 @@
         "Promover a mesma imagem para homologação, validar a entrega e testar rollback e proteção de segredos."
       ],
       "deliverable": "Pipeline completo com evidências de testes, artefatos, entrega e recuperação.",
-      "theory": 4,
+      "theory": 2,
       "practice": 11,
       "presentation": "topico-06.html",
       "activity": "atividade-topico-06.html"
@@ -1366,8 +1379,8 @@
     },
     {
       "number": 8,
-      "start": 57,
-      "end": 60,
+      "start": 55,
+      "end": 58,
       "title": "Projeto final e apresentação",
       "subtopics": [
         "Documentação operacional e release final",
@@ -1375,11 +1388,11 @@
         "Apresentação da solução e participação individual"
       ],
       "tasks": [
-        "Finalizar e validar o ambiente e a documentação nas aulas 57 e 58.",
-        "Apresentar a solução nas sessões das aulas 59 e 60, demonstrando serviços, CI/CD, monitoramento e recuperação.",
-        "Entregar o T3 com release final e evidências da contribuição individual."
+        "Finalizar e validar o ambiente e a documentação nas aulas 55 e 56.",
+        "Apresentar a solução nas sessões das aulas 57 e 58, demonstrando serviços, CI/CD, monitoramento e recuperação.",
+        "Entregar o T2 com release final e evidências da contribuição individual."
       ],
-      "deliverable": "T3: release final, documentação operacional, demonstração e apresentação.",
+      "deliverable": "T2: release final, documentação operacional, demonstração e apresentação.",
       "theory": 0,
       "practice": 4,
       "presentation": "topico-08.html",

@@ -5,7 +5,7 @@ import json
 ROOT=Path(__file__).resolve().parents[1]
 # Each pair is Portuguese / English. Teaching materials retain their instructional language.
 PAIRS={
-'about':('Sobre','About'),'publications':('Publicações','Publications'),'classes':('Aulas','Classes'),
+'computerNetworksStatus':('Apresentações e plano de ensino · INNI 2027','Presentations and course plan · INNI 2027'),'annualCourse':('Curso anual','Annual course'),'about':('Sobre','About'),'publications':('Publicações','Publications'),'classes':('Aulas','Classes'),
 'skip':('Pular para o conteúdo','Skip to content'),'navigation':('Navegação principal','Main navigation'),'home':('Rafael Silva Guimarães — início','Rafael Silva Guimarães — home'),
 'profiles':('Perfis profissionais','Professional profiles'),'researchInterests':('Interesses de pesquisa','Research interests'),'breadcrumb':('Navegação estrutural','Breadcrumb'),
 'heroEyebrow':('PESQUISA · ENSINO · REDES','RESEARCH · TEACHING · NETWORKS'),'role':('Professor e pesquisador','Professor & researcher'),
@@ -31,13 +31,14 @@ PAIRS={
 'aboutDescription':('Sobre Rafael Silva Guimarães, professor e pesquisador do Ifes: redes de computadores, educação e perfis profissionais.','About Rafael Silva Guimarães at Ifes: computer networks research, education, and professional profiles.'),
 'publicationsDescription':('Publicações selecionadas de Rafael Silva Guimarães e acesso à lista completa no Google Scholar.','Selected publications by Rafael Silva Guimarães and links to the complete publication list on Google Scholar.'),
 'classesDescription':('Disciplinas de Rafael Silva Guimarães organizadas por ano e semestre, com materiais de estudo.','Classes taught by Rafael Silva Guimarães, organized by academic year and semester, with links to course materials.'),
-'computerNetworksDescription':('Redes de Computadores II, 1º semestre de 2027. Curso Técnico Integrado em Informática para Internet. Informações e materiais da disciplina.','Redes de Computadores II, semester 1 of 2027. Integrated Technical Program in Internet Informatics. Course information and learning materials.'),
+'computerNetworksDescription':('Redes de Computadores II — INNI, curso anual de 2027. Apresentações, avaliações e plano de ensino do Técnico Integrado em Informática para Internet.','Redes de Computadores II — INNI, annual course for 2027. Presentations, assessments and course plan for the Integrated Technical Program in Internet Informatics.'),
 'materialsLanguage':('Os nomes das disciplinas e os materiais didáticos são apresentados em português.','Course names and teaching materials are provided in Portuguese.'),
 }
 ALIASES={text:key for key,pair in PAIRS.items() for text in pair}
 ALIASES['60 classes · 72 hours · Course plan & activities']='courseStatus'
 def localize_file(path):
  path=Path(path);s=BeautifulSoup(path.read_text(),'html.parser')
+ if not s.select_one('link[href$="assets/style.css"]'):return
  s.html['lang']='pt-BR'
  # Visible text nodes are wrapped separately so icons, links and proper publication titles survive switching.
  for node in list(s.find_all(string=True)):

@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Redes de Computadores II · A rede do Brasil: topo4</title>
+
+<!-- ==========================================================
+     MIRA-DEFAULT · template oficial padrão do Mira
+     ----------------------------------------------------------
+     Um slide = um título em cima e uma animação ocupando todo o
+     resto do quadro 16:9. Sem card, sem pílulas, sem moldura: a
+     animação É o slide.
+
+     Veio do mira-studio-full, mas SÓ a parte de animação. Ficaram
+     de fora, de propósito, as coisas que existem para gravar:
+       - regra dos terços (animação 2/3 + câmera 1/3)
+       - layout de câmera cheia
+       - teleprompter e gravador
+     Slide comum não tem câmera. Quem precisa gravar usa
+     /mira-studio-full (16:9) ou /mira-studio (9:16), que seguem
+     existindo com essas peças.
+
+     ESTRUTURA DE UM SLIDE DE CONTEÚDO (é o contrato; os agentes
+     de animação procuram .anim-stage):
+
+       <section>
+         <div class="slide-main">
+           <h2>Título <span class="accent">destacado</span></h2>
+           <div class="anim-stage"><svg id="..."></svg></div>
+         </div>
+       </section>
+
+     O PALCO OCUPA O QUADRO INTEIRO, de borda a borda: o .anim-stage
+     é absoluto e cobre a <section> toda, por baixo do título. Não é
+     mais "o que sobra depois do título".
+
+     O TÍTULO FICA POR CIMA de tudo que é do template. A faixa de
+     z-index deste arquivo vai até 10; os módulos de autoria
+     (mira-draw, mira-edit) usam 99998 e acima, e continuam acima do
+     título de propósito, senão não daria para desenhar nem editar
+     por cima dele.
+
+     A ANIMAÇÃO EVITA A FAIXA DO TÍTULO. O palco() mede o título e
+     entrega a faixa livre em unidades do viewBox:
+
+       F.topo         y onde a área livre começa (abaixo do título)
+       F.alturaUtil   altura dessa área
+       F.vy(k)        mapeia 0..1 na faixa livre. Use no lugar de F.H * k
+
+     Regra: nada FOCAL acima de F.topo. Ambiente pode atravessar,
+     porque atrás do título ele lê como profundidade, não como
+     conflito. Os 50px de padding continuam sendo a área segura das
+     bordas.
+     ========================================================== -->
+<link href="assets/vendor/inter.css" rel="stylesheet">
+<script src="assets/vendor/d3.v7.min.js"></script>
+<style>
+/* @MIRA:THEME:START */
+/* MIRA THEME: light-minimal com a cor do Ifes
+   Fundo claro, tipografia escura. Primária = verde institucional
+   do Ifes (#2F9E41), acento = verde escuro para texto sobre fundo claro. */
+:root {
+    --mira-primary: #2F9E41;
+    --mira-crop: #35D07F;
+    --mira-bg: #FAFAF7;
+    --mira-text: #1A1A1A;
+    --mira-text-soft: rgba(26, 26, 26, 0.72);
+    --mira-text-softer: rgba(26, 26, 26, 0.50);
+    --mira-card-bg: rgba(255, 255, 255, 0.85);
+    --mira-card-border: rgba(0, 0, 0, 0.08);
+    --mira-glow-soft: rgba(47, 158, 65, 0.15);
+    --mira-glow-strong: rgba(47, 158, 65, 0.25);
+    --mira-icon-bg: rgba(47, 158, 65, 0.15);
+    --mira-icon-border: rgba(47, 158, 65, 0.30);
+    --mira-pill-bg: rgba(0, 0, 0, 0.03);
+    --mira-pill-border: rgba(0, 0, 0, 0.08);
+    --mira-stage-glow: rgba(47, 158, 65, 0.06);
+    --mira-accent-2: #1E7A30;
+}
+
+/* ============================================================
+   MIRA — base.css
+   Estrutura compartilhada por todos os temas.
+   Os temas definem apenas as CSS variables (--mira-*).
+   ============================================================ */
+
+body {
+    background: var(--mira-bg);
+    min-height: 100vh;
+    color: var(--mira-text);
+    font-family: 'Inter', sans-serif;
+}
+
+.primary-color { color: var(--mira-primary); }
+.primary-bg { background: var(--mira-primary); }
+
+.glass-card {
+    background: var(--mira-card-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--mira-card-border);
+    box-shadow: 0 10px 30px var(--mira-glow-soft);
+    transition: all 0.3s ease;
+    border-radius: 0.75rem;
+}
+
+.glass-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px var(--mira-glow-strong);
+}
+
+.icon-hero {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    background: var(--mira-icon-bg);
+    border: 1px solid var(--mira-icon-border);
+}
+
+.attribute-pill {
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    transition: all 0.25s ease;
+    border-radius: 9999px;
+}
+
+.attribute-pill:hover {
+    background: var(--mira-icon-bg);
+    border-color: var(--mira-icon-border);
+    transform: translateY(-3px);
+}
+
+/* Palco de animação D3 — tamanho padrão do canvas */
+.anim-stage {
+    width: 100%;
+    height: clamp(400px, 60vh, 620px);
+    background: radial-gradient(circle at 50% 50%, var(--mira-stage-glow), transparent 70%);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.anim-stage svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.replay-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    color: var(--mira-text-soft);
+    border-radius: 9999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.replay-btn:hover {
+    background: var(--mira-icon-bg);
+    color: var(--mira-primary);
+}
+
+.text-soft { color: var(--mira-text-soft); }
+.text-softer { color: var(--mira-text-softer); }
+
+@keyframes mira-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.08); opacity: 0.85; }
+}
+
+@keyframes mira-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@keyframes mira-gradient-shift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* @MIRA:THEME:END */
+
+/* ----------------------------------------------------------
+   A estrutura vem DEPOIS do bloco do tema de propósito: o
+   "npx mira-animator new --theme=..." troca só aquele bloco, e
+   o que está aqui embaixo precisa continuar valendo por cima do
+   que o tema trouxer.
+   ---------------------------------------------------------- */
+:root {
+    --accent: var(--mira-primary);
+    --bg: var(--mira-bg);
+    --ink: var(--mira-text);
+    --muted: var(--mira-text-soft);
+    --line: var(--mira-card-border);
+    /* quadro 16:9 que cabe inteiro na janela */
+    --fmt-w: min(100vw, calc(100vh * 16 / 9));
+    --fmt-h: calc(var(--fmt-w) * 9 / 16);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: #000000; scroll-behavior: smooth; scroll-snap-type: y proximity; }
+/* sem barra de rolagem: ela roubaria largura do quadro e criaria
+   scroll horizontal em tela cheia. Navegue por seta ou roda. */
+html { scrollbar-width: none; overflow-x: hidden; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+body {
+    background: #000000;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+body > section {
+    position: relative;
+    width: var(--fmt-w);
+    height: var(--fmt-h);
+    min-height: var(--fmt-h);
+    /* centraliza o quadro: em tela que não é 16:9 a sobra vira
+       faixa cinza acima e abaixo, nunca o slide seguinte */
+    margin: calc((100vh - var(--fmt-h)) / 2) 0;
+    scroll-margin-top: calc((100vh - var(--fmt-h)) / 2);
+    overflow: hidden;
+    background: var(--bg);
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+}
+
+/* DIRETIVA DA CAPA: o título do primeiro slide nunca quebra
+   deixando artigo ou preposição sozinho na linha de baixo. */
+body > section:first-of-type h1,
+body > section:first-of-type h2 { text-wrap: balance; }
+
+h1 { font-size: clamp(34px, 7.4vh, 72px); line-height: 1.02; letter-spacing: -.02em; font-weight: 800; }
+h2 { font-size: clamp(28px, 4.6vh, 46px); line-height: 1.1; letter-spacing: -.01em; font-weight: 800; }
+p  { font-size: clamp(15px, 2vh, 20px); line-height: 1.5; color: var(--muted); }
+.accent { color: var(--accent); }
+
+/* ---------- capa e encerramento: texto centrado no quadro ---------- */
+.slide-centro {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 50px;
+    text-align: center;
+}
+.slide-centro .marca {
+    font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--mira-text-softer);
+}
+
+/* ---------- slide de conteúdo: título em cima, animação no resto ---------- */
+.slide-main {
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 50px;              /* área segura */
+}
+/* o título fica POR CIMA do palco, que agora passa por baixo dele.
+   z-index 10 é o teto deste template; mira-draw e mira-edit vivem em
+   99998 e acima, e continuam por cima do título de propósito, senão
+   não daria para desenhar nem editar sobre ele. */
+.slide-main h2 {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+}
+
+/* o palco: O QUADRO INTEIRO, de borda a borda.
+
+   `inset: 0` resolve contra a <section>, porque o .slide-main é
+   estático e a <section> é `position: relative`. Sair do fluxo é o
+   que faz o palco passar POR BAIXO do título em vez de começar
+   depois dele.
+
+   Os resets de fundo e raio não são enfeite. Quando o
+   "new --theme=..." injeta o base.css, ele traz `.anim-stage` com
+   altura fixa (clamp 400-620px), glow radial e cantos arredondados,
+   que é a linguagem de CARD. Aqui o palco É o slide: sem neutralizar
+   isso, o deck gerado sai com uma caixinha arredondada no meio, que
+   é exatamente o que este template existe para não ser. */
+.anim-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    background: none;
+    border-radius: 0;
+}
+.anim-stage svg { width: 100%; height: 100%; display: block; }
+
+/* @MIRA:RESPONSIVE:START */
+/* ============================================================
+   MIRA — responsive.css  (camada de reflow mobile-first)
+   Objetivo: TODO slide 16:9 do Mira vira legível no celular em
+   retrato SEM arquivo mobile separado. O mesmo deck se reorganiza:
+   fontes encolhem, grids empilham, padding reduz, palcos escalam.
+
+   Estratégia: os decks nascem "desktop-first" (classes Tailwind com
+   tamanhos fixos: text-6xl, p-10, ...). Esta camada sobrescreve essas
+   classes abaixo de 640px. Usa !important de propósito — precisa
+   vencer o Tailwind CDN (injetado em runtime) em decks legados sem
+   reescrever o HTML. Os clamps têm teto ~= valor desktop, então em
+   telas largas nada muda; só encolhem no estreito.
+   ============================================================ */
+
+/* Guarda universal contra overflow horizontal (o "print cortado" no zap). */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas, iframe, table, pre { max-width: 100%; }
+
+@media (max-width: 640px) {
+
+  /* --- Tipografia fluida: encolhe títulos gigantes no celular --- */
+  .text-9xl { font-size: clamp(3rem, 12vw, 5rem)      !important; line-height: 1.05 !important; }
+  .text-8xl { font-size: clamp(2.75rem, 11vw, 4.5rem) !important; line-height: 1.06 !important; }
+  .text-7xl { font-size: clamp(2.25rem, 10vw, 3.75rem)!important; line-height: 1.08 !important; }
+  .text-6xl { font-size: clamp(2rem, 9vw, 3rem)       !important; line-height: 1.1  !important; }
+  .text-5xl { font-size: clamp(1.75rem, 8vw, 2.5rem)  !important; line-height: 1.12 !important; }
+  .text-4xl { font-size: clamp(1.5rem, 7vw, 2rem)     !important; line-height: 1.15 !important; }
+  .text-3xl { font-size: clamp(1.35rem, 6vw, 1.75rem) !important; line-height: 1.2  !important; }
+  .text-2xl { font-size: clamp(1.2rem, 5vw, 1.5rem)   !important; line-height: 1.25 !important; }
+  .text-xl  { font-size: clamp(1.05rem, 4.5vw, 1.25rem)!important; line-height: 1.3 !important; }
+
+  /* Títulos: quebram entre palavras; só partem uma palavra se ela sozinha
+     estourar a largura. Sem hyphens:auto — em PT ele hifena no meio
+     ("pode-rosas") e fica feio em título de display. */
+  h1, h2, h3 { overflow-wrap: break-word; }
+
+  /* --- Espaçamento: paddings de desktop sufocam o celular --- */
+  .p-12 { padding: 1.25rem !important; }
+  .p-10 { padding: 1.15rem !important; }
+  .p-8  { padding: 1.05rem !important; }
+  .px-12, .px-10 { padding-left: 1.15rem !important; padding-right: 1.15rem !important; }
+  .px-8 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .py-16 { padding-top: 2.5rem !important; padding-bottom: 2.5rem !important; }
+  .gap-8 { gap: 1rem !important; }
+  .gap-10, .gap-12 { gap: 1.25rem !important; }
+
+  /* --- Layout: seção de slide sempre alcançável pelo topo ---
+     min-h-screen + justify-center clipa o topo quando o conteúdo é
+     maior que a tela. No celular, ancora no topo e deixa rolar. */
+  .min-h-screen {
+    min-height: 100dvh !important;
+    height: auto !important;
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+  .min-h-screen.justify-center,
+  .min-h-screen.items-center { justify-content: flex-start !important; }
+
+  /* --- Grids/flex de 2+ colunas empilham (redundante ao md: do
+         Tailwind, mas cobre grids sem breakpoint declarado). --- */
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 { grid-template-columns: 1fr !important; }
+
+  /* --- Palco de animação (D3/SVG/canvas): nunca estoura a largura,
+         mantém proporção e encolhe a altura. --- */
+  .anim-stage {
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    min-height: 0 !important;
+  }
+
+  /* --- Tabelas: fonte menor + rolagem horizontal se precisar. --- */
+  table { font-size: 0.82rem !important; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+
+  /* --- Controles flutuantes respeitam a safe-area do iPhone. --- */
+  #mira-next, #next-card {
+    bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    right: max(1rem, env(safe-area-inset-right)) !important;
+    width: 44px !important; height: 44px !important;
+  }
+}
+/* @MIRA:RESPONSIVE:END */
+
+/* ---------- marca Ifes Campus Cachoeiro: canto de todo slide; grande na capa ---------- */
+body > section::before {
+    content: ''; position: absolute; z-index: 11; pointer-events: none;
+    top: calc(var(--fmt-h) * .03); left: calc(var(--fmt-w) * .018);
+    width: calc(var(--fmt-h) * .12); height: calc(var(--fmt-h) * .12);
+    background: url(assets/ifes-cachoeiro.png) left top / contain no-repeat;
+}
+body > section:first-of-type::before { display: none; }
+.logo-capa { height: calc(var(--fmt-h) * .24); width: auto; margin-bottom: 6px; }
+
+.slide-centro { position: relative; z-index: 1; }
+.passos { font-size: clamp(14px, 1.9vh, 19px); color: var(--mira-text-soft); }
+.passos strong { color: var(--mira-primary); }
+</style>
+</head>
+<body>
+
+<!-- === SLIDE 1 · CAPA (mapa da topo4 ao fundo) === -->
+<section>
+    <!-- @MIRA:SIZE 3/10 -->
+    <div class="anim-stage"><svg id="stage-capa" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <img class="logo-capa" src="assets/ifes-cachoeiro.png" alt="Instituto Federal do Espírito Santo, Campus Cachoeiro de Itapemirim">
+        <span class="marca">Redes de Computadores II · Aula 06</span>
+        <h1>A rede do Brasil: <span class="accent">topo4</span></h1>
+        <p>Rafael Silva Guimarães · 2027</p>
+    </div>
+</section>
+
+<!-- === SLIDE 2 · o mapa da topo4 === -->
+<section>
+    <div class="slide-main">
+        <h2>Nove capitais, uma <span class="accent">rede</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-rede" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 3 · regra de endereçamento === -->
+<section>
+    <div class="slide-main">
+        <h2>A regra dos <span class="accent">endereços</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-regra" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 4 · caminhos alternativos === -->
+<section>
+    <div class="slide-main">
+        <h2>De Vitória a <span class="accent">Curitiba</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-caminhos" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 5 · rota padrão nos roteadores de ponta === -->
+<section>
+    <div class="slide-main">
+        <h2>Pontas usam a rota <span class="accent">padrão</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-padrao" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 6 · tabela de conexões e portas de telnet === -->
+<section>
+    <div class="slide-main">
+        <h2>Quem liga em <span class="accent">quem</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-conexoes" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 7 · comandos de configuração e teste === -->
+<section>
+    <div class="slide-main">
+        <h2>O mapa dos <span class="accent">comandos</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-comandos" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 8 · diagnóstico salto a salto === -->
+<section>
+    <div class="slide-main">
+        <h2>Onde o pacote <span class="accent">parou</span>?</h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-onde" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 9 · dicas da atividade === -->
+<section>
+    <div class="slide-main">
+        <h2>Dicas antes de <span class="accent">digitar</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-dicas" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 10 · divisão da turma === -->
+<section>
+    <div class="slide-main">
+        <h2>Atividade: cada grupo, uma <span class="accent">região</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-grupos" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 11 · ENCERRAMENTO: desafio da topo4 === -->
+<section>
+    <div class="anim-stage"><svg id="stage-fim" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <span class="marca">Atividade da aula</span>
+        <h2>Desafio: Vitória pinga <span class="accent">Curitiba</span></h2>
+        <p>E os quatro hosts se alcançam, ida e volta.</p>
+    </div>
+</section>
+
+<script>
+/* ==============================================================
+   Animações do deck. Cada cena é uma função de `ms` (sem estado
+   acumulado), então Replay, reentrada e loop nunca deixam dois
+   atores correndo juntos: o regente zera o relógio e o quadro é
+   recalculado do zero.
+   ============================================================== */
+(function () {
+    'use strict';
+
+    function cor(nome, reserva) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+        return v || reserva;
+    }
+    var COR = {
+        marca: cor('--mira-primary', '#FF904D'),
+        acento: cor('--mira-accent-2', '#FFC766'),
+        tinta: cor('--mira-text', '#ffffff'),
+        suave: cor('--mira-text-soft', N(.7)),
+        fraco: cor('--mira-text-softer', N(.5)),
+        linha: cor('--mira-card-border', N(.1)),
+        vidro: cor('--mira-card-bg', N(.05)),
+        fundo: cor('--mira-bg', '#000000')
+    };
+    /* neutro: a cor do texto do tema com alfa, para servir em fundo claro e escuro */
+    var RGB_TINTA = (function () { var c = d3.color(COR.tinta); return c ? c.r + ',' + c.g + ',' + c.b : '255,255,255'; })();
+    function N(a) { return 'rgba(' + RGB_TINTA + ',' + a + ')'; }
+    var MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+    function reger(svgId, quadro) {
+        var svg = document.getElementById(svgId);
+        var slide = svg && svg.closest('section');
+        if (!slide || typeof IntersectionObserver !== 'function') {
+            d3.timer(function (ms) { quadro(ms); });
+            return;
+        }
+        var relogio = null, visivel = false;
+        d3.timer(function (ms) {
+            if (!visivel) { quadro(0); return; }
+            if (relogio === null) relogio = ms;
+            quadro(ms - relogio);
+        });
+        new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (e) {
+                if (e.isIntersecting === visivel) return;
+                visivel = e.isIntersecting;
+                relogio = null;
+            });
+        }, { threshold: 0.6 }).observe(slide);
+    }
+
+    function palco(svgId) {
+        var svg = d3.select('#' + svgId);
+        if (svg.empty()) return null;
+        var caixa = svg.node().closest('.anim-stage');
+        var secao = caixa && caixa.closest ? caixa.closest('section') : null;
+        var titulo = secao && secao.querySelector
+            ? secao.querySelector('.slide-main h2, .slide-main h1')
+            : null;
+        var RESPIRO = 18;
+        var F = { W: 960, H: 460, topo: 0, alturaUtil: 460 };
+        F.vy = function (k) { return F.topo + F.alturaUtil * k; };
+        function casar() {
+            var r = caixa.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) F.H = Math.round(F.W * r.height / r.width);
+            svg.attr('viewBox', '0 0 ' + F.W + ' ' + F.H);
+            F.topo = 0;
+            if (titulo && titulo.getBoundingClientRect && r.height > 0) {
+                var t = titulo.getBoundingClientRect();
+                var basePx = Math.max(0, (t.bottom || 0) - (r.top || 0));
+                F.topo = Math.round(F.H * basePx / r.height) + RESPIRO;
+                F.topo = Math.min(F.topo, Math.round(F.H * 0.40));
+            }
+            /* respeita a área segura de baixo (50px do .slide-main) */
+            F.alturaUtil = F.H - F.topo - Math.round(F.H * 0.05);
+            if (caixa.style && caixa.style.setProperty) {
+                caixa.style.setProperty('--mira-titulo-h', F.topo + 'px');
+            }
+        }
+        casar();
+        window.addEventListener('resize', casar);
+        svg.selectAll('*').remove();
+        return { svg: svg, F: F };
+    }
+
+    /* ---------- utilitários ---------- */
+    function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function fa(t, a, b) { return cl((t - a) / (b - a)); }      /* progresso 0..1 da janela [a,b] */
+    function lp(a, b, k) { return a + (b - a) * k; }
+    var eO = d3.easeQuadOut, eI = d3.easeQuadIn, eIO = d3.easeQuadInOut, eS = d3.easeSinInOut;
+    function semente(s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+    function txt(g, o) {
+        return g.append('text').attr('x', o.x || 0).attr('y', o.y || 0)
+            .attr('text-anchor', o.a || 'middle').attr('dominant-baseline', 'middle')
+            .attr('font-size', o.s || 14).attr('font-weight', o.w || 600)
+            .attr('font-family', o.f || 'inherit').attr('fill', o.c || COR.tinta)
+            .attr('letter-spacing', o.ls || 0).text(o.t || '');
+    }
+    /* ponto ao longo de uma polilinha, por fração do comprimento total */
+    function naPolilinha(pts, k) {
+        var seg = [], tot = 0;
+        for (var i = 1; i < pts.length; i++) {
+            var l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            seg.push(l); tot += l;
+        }
+        var alvo = cl(k) * tot;
+        for (var j = 0; j < seg.length; j++) {
+            if (alvo <= seg[j] || j === seg.length - 1) {
+                var u = seg[j] ? cl(alvo / seg[j]) : 0;
+                return { x: lp(pts[j].x, pts[j + 1].x, u), y: lp(pts[j].y, pts[j + 1].y, u) };
+            }
+            alvo -= seg[j];
+        }
+        return pts[pts.length - 1];
+    }
+    /* monta a cena e a remonta no resize; o quadro devolvido é regido pelo slide */
+    function cena(id, montar) {
+        var p = palco(id); if (!p) return;
+        var q = montar(p.svg, p.F);
+        window.addEventListener('resize', function () { p.svg.selectAll('*').remove(); q = montar(p.svg, p.F); });
+        reger(id, function (ms) { q(ms); });
+    }
+
+
+    /* ---------- peças comuns deste deck ---------- */
+    /* equipamento: caixa com o nome; roteador em pílula na cor da marca */
+    function equip(g, x, y, nome, o) {
+        o = o || {};
+        var w = o.w || 92, h = o.h || 54, rt = nome.charAt(0) === 'r';
+        var e = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        e.append('rect').attr('class', 'corpo').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h)
+            .attr('rx', rt ? h / 2 : 10).attr('fill', COR.fundo)
+            .attr('stroke', rt ? COR.marca : N(.45)).attr('stroke-width', 2.5);
+        txt(e, { y: 1, s: o.s || 20, w: 800, f: MONO, c: rt ? COR.marca : COR.tinta, t: nome });
+        return e;
+    }
+    /* texto sendo digitado: mostra a fração k da string */
+    function digitar(el, s, k) { el.text(s.slice(0, Math.round(s.length * cl(k)))); }
+    /* painel de terminal */
+    function terminal(g, x, y, w, h, titulo) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12)
+            .attr('fill', N(.05)).attr('stroke', N(.25));
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 26).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) {
+            g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 13).attr('r', 4).attr('fill', N(.25));
+        });
+        txt(g, { x: x + w / 2, y: y + 13, s: 12, w: 600, c: COR.fraco, t: titulo });
+    }
+
+
+    /* ---------- topo4 no mapa do Brasil ---------- */
+    var CONTORNO = [[-51.6, 4.2], [-50.0, 1.8], [-49.9, -.2], [-48.4, -1.2], [-44.8, -1.6], [-41.8, -2.9], [-38.5, -3.7],
+        [-35.4, -5.2], [-34.8, -7.6], [-35.1, -9.0], [-37.2, -11.2], [-38.9, -13.0], [-39.0, -17.5], [-39.7, -19.8],
+        [-40.9, -21.9], [-42.0, -22.9], [-44.6, -23.4], [-46.9, -24.2], [-48.6, -25.9], [-48.6, -28.5], [-50.0, -30.5],
+        [-52.3, -32.2], [-53.4, -33.7], [-53.6, -32.4], [-55.6, -30.9], [-57.6, -30.2], [-55.9, -28.0], [-54.6, -25.6],
+        [-54.3, -24.0], [-55.4, -22.3], [-57.8, -22.1], [-58.2, -20.1], [-57.6, -18.2], [-58.4, -16.3], [-60.2, -15.1],
+        [-60.5, -13.7], [-62.2, -12.9], [-64.5, -12.4], [-65.4, -10.9], [-67.6, -10.0], [-69.4, -11.0], [-70.6, -9.5],
+        [-72.9, -9.4], [-73.9, -7.4], [-72.9, -5.2], [-70.0, -4.3], [-69.5, -1.0], [-69.8, 1.1], [-67.1, 1.9],
+        [-66.3, .8], [-64.0, 2.0], [-63.4, 3.9], [-61.0, 4.5], [-60.0, 5.2], [-56.5, 1.9], [-54.0, 2.3]];
+    var CIDADES = {
+        r1: [-40.3, -20.3, 'Vitória'], r2: [-38.5, -12.97, 'Salvador'], r3: [-43.2, -22.9, 'Rio'],
+        r4: [-43.9, -19.9, 'BH'], r5: [-47.9, -15.8, 'Brasília'], r6: [-46.6, -23.5, 'São Paulo'],
+        r7: [-38.5, -3.7, 'Fortaleza'], r8: [-49.3, -25.4, 'Curitiba'], r9: [-37.07, -10.9, 'Aracaju']
+    };
+    var ROTS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9'];
+    var ENL4 = [['r1', 'r2'], ['r1', 'r3'], ['r2', 'r9'], ['r2', 'r4'], ['r3', 'r4'], ['r3', 'r5'], ['r3', 'r6'], ['r4', 'r6'], ['r5', 'r6'], ['r6', 'r8'], ['r6', 'r7']];
+    var HOSTS4 = { h1: ['r1', -25], h2: ['r5', 200], h3: ['r9', -35], h4: ['r8', 180] };
+    var DESLOC = { r1: [12, 14, 'start'], r2: [13, 0, 'start'], r3: [10, 15, 'start'], r4: [-13, -5, 'end'], r5: [0, -16, 'middle'],
+        r6: [-13, -4, 'end'], r7: [13, 0, 'start'], r8: [0, 20, 'middle'], r9: [13, -2, 'start'] };
+
+    /* mapa centrado em cx, com altura h a partir de y0 */
+    function mapa(g, F, cx, y0, h, o) {
+        o = o || {};
+        /* zoom: só o leste do Brasil (Fortaleza a Curitiba), recortado nas bordas */
+        var latT = o.zoom ? -1 : 5.3, latB = o.zoom ? -28.5 : -33.7, lonC = o.zoom ? -44 : -54;
+        var k = h / (latT - latB), esc = k / 10;
+        function pj(lon, lat) { return { x: cx + (lon - lonC) * k * .96, y: y0 + (latT - lat) * k }; }
+        if (o.w) {
+            var cid = (g.node().ownerSVGElement || g.node()).id + '-clip';
+            g.append('clipPath').attr('id', cid).append('rect').attr('x', cx - o.w / 2).attr('y', y0 - 12).attr('width', o.w).attr('height', h + 24).attr('rx', 16);
+            g = g.append('g').attr('clip-path', 'url(#' + cid + ')');
+        }
+        g.append('path').attr('d', 'M' + CONTORNO.map(function (c) { var p = pj(c[0], c[1]); return p.x + ',' + p.y; }).join(' L') + ' Z')
+            .attr('fill', COR.vidro).attr('stroke', N(.28)).attr('stroke-width', 1.5).attr('stroke-linejoin', 'round');
+        var R = {}; ROTS.forEach(function (k) { R[k] = pj(CIDADES[k][0], CIDADES[k][1]); });
+        var H = {}; Object.keys(HOSTS4).forEach(function (k) {
+            var d = HOSTS4[k], a = d[1] * Math.PI / 180, c = R[d[0]];
+            H[k] = { x: c.x + Math.cos(a) * 30 * esc, y: c.y + Math.sin(a) * 30 * esc };
+        });
+        var L = {};
+        ENL4.forEach(function (e) {
+            var a = R[e[0]], b = R[e[1]];
+            var l = g.append('line').attr('x1', a.x).attr('y1', a.y).attr('x2', b.x).attr('y2', b.y).attr('stroke', N(.35)).attr('stroke-width', 2.5).attr('stroke-linecap', 'round');
+            L[e[0] + '-' + e[1]] = l; L[e[1] + '-' + e[0]] = l;
+        });
+        var HL = {};
+        Object.keys(H).forEach(function (k) {
+            var c = R[HOSTS4[k][0]], p = H[k], hg = g.append('g');
+            hg.append('line').attr('x1', c.x).attr('y1', c.y).attr('x2', p.x).attr('y2', p.y).attr('stroke', N(.45)).attr('stroke-width', 1.5);
+            hg.append('rect').attr('x', p.x - 7).attr('y', p.y - 7).attr('width', 14).attr('height', 14).attr('rx', 3).attr('fill', COR.tinta);
+            if (o.rotH) { var esqH = Math.cos(HOSTS4[k][1] * Math.PI / 180) < 0; txt(hg, { x: p.x + (esqH ? -11 : 11), y: p.y, a: esqH ? 'end' : 'start', s: 11, w: 800, f: MONO, c: COR.tinta, t: k }); }
+            HL[k] = hg;
+        });
+        var RG = {};
+        ROTS.forEach(function (k) {
+            var gg = g.append('g').attr('transform', 'translate(' + R[k].x + ',' + R[k].y + ')');
+            var anel = gg.append('circle').attr('r', 8.5).attr('fill', COR.fundo).attr('stroke', COR.marca).attr('stroke-width', 3);
+            gg.append('circle').attr('r', 3.2).attr('fill', COR.marca);
+            if (o.rotulos !== false) {
+                var d = DESLOC[k];
+                txt(gg, { x: d[0], y: d[1], a: d[2], s: o.rs || 10.5, w: 700, c: COR.suave, t: (o.ids ? k + ' ' : '') + CIDADES[k][2] });
+            }
+            RG[k] = { g: gg, anel: anel };
+        });
+        return { R: R, H: H, L: L, HL: HL, RG: RG, pos: function (n) { return R[n] || H[n]; } };
+    }
+    function trajeto(M, nomes) { return nomes.map(function (n) { return M.pos(n); }); }
+    function marcarCaminho(M, nomes, cor, k) {
+        for (var i = 1; i < nomes.length; i++) {
+            var l = M.L[nomes[i - 1] + '-' + nomes[i]];
+            if (l) l.attr('stroke', k > .05 ? cor : N(.35)).attr('stroke-width', 2.5 + 3 * k);
+        }
+    }
+    function limpar(M) { Object.keys(M.L).forEach(function (k) { M.L[k].attr('stroke', N(.35)).attr('stroke-width', 2.5); }); }
+    function realce(M, k, v) { M.RG[k].anel.attr('r', 8.5 + 5 * v).attr('stroke-width', 3 + 2 * v); }
+    function pacote(g, rot, cor) {
+        var p = g.append('g'), w = rot.length * 7.6 + 20;
+        p.append('rect').attr('x', -w / 2).attr('y', -12).attr('width', w).attr('height', 24).attr('rx', 12).attr('fill', cor || COR.marca);
+        txt(p, { y: 1, s: 11.5, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return p;
+    }
+    function ir(el, x, y) { el.attr('transform', 'translate(' + x + ',' + y + ')'); }
+    function serie(c, t0, passo, ch) { var n = Math.max(0, Math.min(5, Math.floor((c - t0) / passo) + 1)); return c >= t0 ? '  ' + ch.repeat(n) : ''; }
+
+    /* ==========================================================
+       1 e 11. MAPA AO FUNDO (capa e encerramento)
+       ========================================================== */
+    function montarFundo(svg, F, cx, etapas) {
+        var g = svg.append('g');
+        var M = mapa(g, F, cx, F.H * .04, F.H * .92, { rotulos: false });
+        var pac = g.append('rect').attr('x', -6).attr('y', -6).attr('width', 12).attr('height', 12).attr('rx', 3).attr('fill', COR.acento);
+        var P = trajeto(M, ['h3', 'r9', 'r2', 'r1', 'r3', 'r6', 'r8', 'h4']);
+        var chips = [];
+        if (etapas) {
+            var yc = F.H * .9, passo = F.W * .86 / etapas.length;
+            etapas.forEach(function (nome, i) {
+                var c = svg.append('g').attr('transform', 'translate(' + (F.W * .07 + passo * (i + .5)) + ',' + yc + ')').attr('opacity', 0);
+                var fundo = c.append('rect').attr('x', -passo / 2 + 5).attr('y', -18).attr('width', passo - 10).attr('height', 36).attr('rx', 18).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 1.5);
+                var ok = c.append('circle').attr('cx', -passo / 2 + 22).attr('r', 9).attr('fill', COR.marca);
+                var tq = c.append('path').attr('d', 'M' + (-passo / 2 + 17.5) + ',0 l3.5,3.5 l6,-7').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2.2);
+                txt(c, { x: 10, s: 12.5, w: 700, f: MONO, c: COR.tinta, t: nome });
+                chips.push({ g: c, fundo: fundo, ok: ok, tq: tq });
+            });
+        }
+        return function (ms) {
+            var t = ms / 1000;
+            g.attr('opacity', (etapas ? .28 : .45) * fa(t, 0, 1.2));
+            var k = (t % 11) / 9;
+            var p = naPolilinha(P, eIO(cl(k)));
+            pac.attr('x', p.x - 6).attr('y', p.y - 6).attr('opacity', k <= 1 ? 1 : 0);
+            var d = t % 13;
+            chips.forEach(function (o, i) {
+                var on = fa(d, 1.6 + i * 1.3, 2.0 + i * 1.3) * (1 - fa(d, 12.2, 12.9));
+                o.g.attr('opacity', fa(t, .4 + i * .12, 1 + i * .12));
+                o.ok.attr('opacity', on).attr('r', 9 * (.6 + .4 * on)); o.tq.attr('opacity', on);
+                o.fundo.attr('stroke', on > .5 ? COR.marca : N(.3));
+            });
+        };
+    }
+
+    /* painel de números à direita */
+    function painel(g, F, x, itens) {
+        return itens.map(function (it, i) {
+            var y = F.vy(.12 + i * .22), p = g.append('g');
+            txt(p, { x: x, y: y, s: 46, w: 800, f: MONO, c: COR.marca, t: it[0] });
+            txt(p, { x: x, y: y + 34, s: 15, w: 600, c: COR.suave, t: it[1] });
+            return p;
+        });
+    }
+
+    /* ==========================================================
+       2. NOVE CAPITAIS, UMA REDE
+       Ciclo 12 s, sereno; a rede entra uma vez e um pacote
+       cruza o país em loop.
+       ========================================================== */
+    function montarRede(svg, F) {
+        var g = svg.append('g');
+        var M = mapa(g, F, F.W * .36, F.vy(0), F.alturaUtil, { ids: true, rotH: true, rs: 12, zoom: true, w: F.W * .6 });
+        var nums = painel(g, F, F.W * .78, [['9', 'roteadores, um por capital'], ['4', 'hosts: h1 a h4'], ['11', 'enlaces entre roteadores'], ['4', 'LANs de hosts']]);
+        var pac = g.append('rect').attr('x', -7).attr('y', -7).attr('width', 14).attr('height', 14).attr('rx', 3).attr('fill', COR.acento);
+        var P = trajeto(M, ['h1', 'r1', 'r3', 'r6', 'r7']);
+        return function (ms) {
+            var t = ms / 1000, c = t % 12;
+            ROTS.forEach(function (k, i) { M.RG[k].g.attr('opacity', eO(fa(t, .3 + i * .25, .7 + i * .25))); });
+            ENL4.forEach(function (e, i) { M.L[e[0] + '-' + e[1]].attr('opacity', fa(t, 2.8 + i * .15, 3.2 + i * .15)); });
+            Object.keys(M.HL).forEach(function (k, i) { M.HL[k].attr('opacity', fa(t, 4.8 + i * .3, 5.2 + i * .3)); });
+            nums.forEach(function (n, i) { n.attr('opacity', fa(t, [1, 5, 3, 6][i], [1.5, 5.5, 3.5, 6.5][i])); });
+            var k = fa(c, 1, 9);
+            var p = naPolilinha(P, eIO(k));
+            pac.attr('x', p.x - 7).attr('y', p.y - 7).attr('opacity', t > 7 && k > 0 && k < 1 ? 1 : 0);
+        };
+    }
+
+    /* ==========================================================
+       3. A REGRA DOS ENDEREÇOS
+       Ciclo 13 s, sereno, repouso 11,2 a 13 s.
+       ========================================================== */
+    function montarRegra(svg, F) {
+        var g = svg.append('g');
+        var M = mapa(g, F, F.W * .28, F.vy(0), F.alturaUtil, { ids: true, rotH: true, rs: 12, zoom: true, w: F.W * .5 });
+        var x = F.W * .74;
+        var r1 = g.append('g'), r2 = g.append('g');
+        txt(r1, { x: x, y: F.vy(.06), s: 13, w: 700, c: COR.fraco, ls: 2, t: 'ENLACE ENTRE rX E rY' });
+        txt(r1, { x: x, y: F.vy(.15), s: 24, w: 800, f: MONO, c: COR.marca, t: '10.0.XY.0/30' });
+        txt(r1, { x: x, y: F.vy(.24), s: 14, w: 600, c: COR.suave, t: 'rX fica com .1 e rY com .2' });
+        txt(r2, { x: x, y: F.vy(.36), s: 13, w: 700, c: COR.fraco, ls: 2, t: 'LAN DO HOST hN' });
+        txt(r2, { x: x, y: F.vy(.45), s: 24, w: 800, f: MONO, c: COR.marca, t: '10.1.N.0/24' });
+        txt(r2, { x: x, y: F.vy(.54), s: 14, w: 600, c: COR.suave, t: 'roteador .1, host .2' });
+        var EX = [[['r1', 'r2'], 'Vitória–Salvador', '10.0.12.0/30', 'r1 .1 · r2 .2'], [['r6', 'r8'], 'São Paulo–Curitiba', '10.0.68.0/30', 'r6 .1 · r8 .2'],
+                  [['r3', 'r5'], 'Rio–Brasília', '10.0.35.0/30', 'r3 .1 · r5 .2'], [['r8', 'h4'], 'LAN de h4 (Curitiba)', '10.1.4.0/24', 'r8 .1 · h4 .2']];
+        var cx = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.78) + ')');
+        cx.append('rect').attr('x', -F.W * .2).attr('y', -52).attr('width', F.W * .4).attr('height', 104).attr('rx', 14).attr('fill', COR.fundo).attr('stroke', COR.acento).attr('stroke-width', 2.5);
+        var e1 = txt(cx, { y: -26, s: 14, w: 700, c: COR.suave }), e2 = txt(cx, { y: 2, s: 22, w: 800, f: MONO, c: COR.acento }), e3 = txt(cx, { y: 30, s: 14, w: 700, f: MONO, c: COR.tinta });
+        var lanH4 = M.HL.h4.select('line');
+        return function (ms) {
+            var t = ms / 1000, c = t % 13;
+            g.attr('opacity', fa(t, 0, .8));
+            r1.attr('opacity', fa(t, .5, 1)); r2.attr('opacity', fa(t, 1, 1.5));
+            limpar(M); lanH4.attr('stroke', N(.45)).attr('stroke-width', 1.5);
+            var atual = -1, kk = 0;
+            EX.forEach(function (e, i) {
+                var k = fa(c, 1.4 + i * 2.5, 1.8 + i * 2.5) * (1 - fa(c, 3.6 + i * 2.5, 3.9 + i * 2.5));
+                if (k > 0) { atual = i; kk = k; }
+            });
+            cx.attr('opacity', kk);
+            if (atual >= 0) {
+                var e = EX[atual];
+                e1.text(e[1]); e2.text(e[2]); e3.text(e[3]);
+                if (e[0][1] === 'h4') lanH4.attr('stroke', COR.acento).attr('stroke-width', 5 * kk);
+                else M.L[e[0][0] + '-' + e[0][1]].attr('stroke', COR.acento).attr('stroke-width', 2.5 + 4 * kk);
+            }
+        };
+    }
+
+    /* ==========================================================
+       4. DE VITÓRIA A CURITIBA
+       Ciclo 14 s, sereno, repouso 12,4 a 14 s.
+       ========================================================== */
+    function montarCaminhos(svg, F) {
+        var g = svg.append('g');
+        var M = mapa(g, F, F.W * .27, F.vy(0), F.alturaUtil, { ids: false, rotH: true, rs: 12, zoom: true, w: F.W * .5 });
+        var CAM = [['h1', 'r1', 'r3', 'r6', 'r8', 'h4'], ['h1', 'r1', 'r3', 'r4', 'r6', 'r8', 'h4'], ['h1', 'r1', 'r2', 'r4', 'r6', 'r8', 'h4']];
+        var DESC = ['Vitória → Rio → São Paulo → Curitiba', 'Vitória → Rio → BH → São Paulo → Curitiba', 'Vitória → Salvador → BH → São Paulo → Curitiba'];
+        var x = F.W * .75;
+        var linhas = CAM.map(function (c, i) {
+            var l = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.2 + i * .25) + ')');
+            var r = l.append('rect').attr('x', -F.W * .23).attr('y', -40).attr('width', F.W * .46).attr('height', 80).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.25)).attr('stroke-width', 2);
+            txt(l, { y: -16, s: 15, w: 800, c: COR.marca, t: 'caminho ' + 'ABC'.charAt(i) + ': ' + (c.length - 2) + ' roteadores' });
+            txt(l, { y: 12, s: 12.5, w: 600, c: COR.tinta, t: DESC[i] });
+            return r;
+        });
+        var nota = txt(g, { x: x, y: F.vy(.95), s: 14, w: 600, c: COR.suave, t: 'a rota estática de cada roteador escolhe um deles' });
+        var pac = pacote(g, 'para h4');
+        return function (ms) {
+            var t = ms / 1000, c = t % 14;
+            g.attr('opacity', fa(t, 0, .8));
+            limpar(M);
+            var p = null;
+            CAM.forEach(function (cm, i) {
+                var s = .8 + i * 3.9, k = fa(c, s, s + .3) * (1 - fa(c, s + 3.4, s + 3.7));
+                if (k > 0) marcarCaminho(M, cm, i ? COR.acento : COR.marca, k);
+                linhas[i].attr('stroke', k > .5 ? COR.marca : N(.25));
+                if (c >= s + .3 && c < s + 3.3) p = naPolilinha(trajeto(M, cm), eIO(fa(c, s + .3, s + 3.1)));
+            });
+            pac.attr('opacity', p ? 1 : 0); if (p) ir(pac, p.x, p.y - 20);
+            nota.attr('opacity', fa(t, 2, 2.6));
+        };
+    }
+
+    /* ==========================================================
+       5. PONTAS USAM A ROTA PADRÃO
+       Fortaleza tem uma só saída: tudo vai para São Paulo. O
+       contador cai de 14 rotas para 1.
+       Ciclo 13 s, sereno, repouso 10,6 a 12,4 s.
+       ========================================================== */
+    function montarPadrao(svg, F) {
+        var g = svg.append('g');
+        var M = mapa(g, F, F.W * .28, F.vy(0), F.alturaUtil, { ids: true, rs: 12, zoom: true, w: F.W * .5 });
+        var x = F.W * .76;
+        txt(g, { x: x, y: F.vy(.05), s: 15, w: 700, c: COR.suave, t: 'r7 Fortaleza: uma só saída' });
+        var num = txt(g, { x: x, y: F.vy(.24), s: 80, w: 800, f: MONO, c: COR.marca });
+        var leg = txt(g, { x: x, y: F.vy(.4), s: 15, w: 600, c: COR.suave });
+        var cmd = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.56) + ')');
+        cmd.append('rect').attr('x', -F.W * .22).attr('y', -22).attr('width', F.W * .44).attr('height', 44).attr('rx', 10).attr('fill', N(.06)).attr('stroke', N(.2));
+        txt(cmd, { s: 12, w: 700, f: MONO, c: COR.tinta, t: 'ipv4 route v1 0.0.0.0 0.0.0.0 10.0.67.1' });
+        txt(g, { x: x, y: F.vy(.76), s: 14, w: 700, c: COR.marca, t: 'outras pontas: Curitiba (r8) e Aracaju (r9)' });
+        txt(g, { x: x, y: F.vy(.84), s: 13, w: 500, c: COR.suave, t: 'só têm uma estrada para o resto da rede' });
+        var DEST = [['r7', 'r6', 'r3', 'r1'], ['r7', 'r6', 'r5'], ['r7', 'r6', 'r8']];
+        var pac = g.append('rect').attr('x', -6).attr('y', -6).attr('width', 12).attr('height', 12).attr('rx', 3).attr('fill', COR.acento);
+        return function (ms) {
+            var t = ms / 1000, c = t % 13;
+            g.attr('opacity', fa(t, 0, .8));
+            limpar(M);
+            M.L['r6-r7'].attr('stroke', COR.marca).attr('stroke-width', 5);
+            realce(M, 'r7', .5 + .5 * Math.sin(t * 2));
+            ['r8', 'r9'].forEach(function (k) { realce(M, k, .3); });
+            var queda = eIO(fa(c, 4.2, 5.6));
+            num.text(String(Math.round(lp(14, 1, queda))));
+            leg.text(queda < .5 ? 'rotas estáticas, uma por rede' : 'rota padrão: tudo para São Paulo');
+            cmd.attr('opacity', fa(c, 5.4, 5.8) * (1 - fa(c, 12.4, 12.9)));
+            var p = null;
+            DEST.forEach(function (d, i) { var s = 6.2 + i * 1.5; if (c >= s && c < s + 1.4) p = naPolilinha(trajeto(M, d), eIO(fa(c, s, s + 1.3))); });
+            pac.attr('opacity', p ? 1 : 0); if (p) pac.attr('x', p.x - 6).attr('y', p.y - 6);
+        };
+    }
+
+    /* ==========================================================
+       6. QUEM LIGA EM QUEM (tabela de conexões)
+       Uma linha por vez se destaca, e o mini-mapa acende o
+       equipamento e os vizinhos dele.
+       Ciclo 13 s, sereno, repouso 11,4 a 13 s.
+       ========================================================== */
+    function montarConexoes(svg, F) {
+        var g = svg.append('g');
+        var T = [
+            ['r1', 'Vitória', '10001', ['r2 eth1', 'r3 eth1', 'h1 eth1']],
+            ['r2', 'Salvador', '10002', ['r1 eth1', 'r9 eth1', 'r4 eth1']],
+            ['r3', 'Rio', '10003', ['r1 eth2', 'r4 eth2', 'r5 eth1', 'r6 eth1']],
+            ['r4', 'BH', '10004', ['r2 eth3', 'r3 eth2', 'r6 eth2']],
+            ['r5', 'Brasília', '10005', ['r3 eth3', 'r6 eth3', 'h2 eth1']],
+            ['r6', 'São Paulo', '10006', ['r3 eth4', 'r4 eth3', 'r5 eth2', 'r8 eth1', 'r7 eth1']],
+            ['r7', 'Fortaleza', '10007', ['r6 eth5']],
+            ['r8', 'Curitiba', '10008', ['r6 eth4', 'h4 eth1']],
+            ['r9', 'Aracaju', '10009', ['r2 eth2', 'h3 eth1']],
+            ['h1', 'Vitória', '20001', ['r1 eth3']],
+            ['h2', 'Brasília', '20002', ['r5 eth3']],
+            ['h3', 'Aracaju', '20003', ['r9 eth2']],
+            ['h4', 'Curitiba', '20004', ['r8 eth2']]
+        ];
+        var x0 = F.W * .015, tw = F.W * .7, y0 = F.vy(0), passo = (F.vy(1) - y0 - 30) / (T.length + 1);
+        var COLS = [x0 + 8, x0 + 44, x0 + 128, x0 + 196, x0 + 286, x0 + 376, x0 + 466, x0 + 556];
+        ['', 'cidade', 'telnet', 'eth1', 'eth2', 'eth3', 'eth4', 'eth5'].forEach(function (h, i) {
+            txt(g, { x: COLS[i], y: y0 + passo * .5, a: 'start', s: 11.5, w: 700, c: COR.fraco, t: h });
+        });
+        var barra = g.append('rect').attr('x', x0).attr('width', tw).attr('height', passo - 2).attr('rx', 5).attr('fill', COR.marca).attr('opacity', 0);
+        T.forEach(function (r, i) {
+            var y = y0 + passo * (i + 1.5);
+            if (i % 2) g.append('rect').attr('x', x0).attr('y', y - passo / 2 + 1).attr('width', tw).attr('height', passo - 2).attr('rx', 5).attr('fill', N(.035));
+            txt(g, { x: COLS[0], y: y, a: 'start', s: 13, w: 800, f: MONO, c: r[0].charAt(0) === 'r' ? COR.marca : COR.tinta, t: r[0] });
+            txt(g, { x: COLS[1], y: y, a: 'start', s: 12.5, w: 600, c: COR.tinta, t: r[1] });
+            txt(g, { x: COLS[2], y: y, a: 'start', s: 12.5, w: 700, f: MONO, c: COR.tinta, t: r[2] });
+            r[3].forEach(function (v, j) { txt(g, { x: COLS[3 + j], y: y, a: 'start', s: 12, w: 600, f: MONO, c: COR.suave, t: v }); });
+        });
+        txt(g, { x: x0 + tw / 2, y: F.vy(1) - 6, s: 12, w: 600, c: COR.fraco, t: 'telnet 127.0.0.1 <porta> · cada célula: vizinho e a interface dele' });
+        var M = mapa(g, F, F.W * .86, F.vy(.1), F.alturaUtil * .86, { rotulos: false, zoom: true, w: F.W * .26 });
+        var nomeM = txt(g, { x: F.W * .86, y: F.vy(.04), s: 15, w: 800, c: COR.marca });
+        return function (ms) {
+            var t = ms / 1000, c = t % 13;
+            g.attr('opacity', fa(t, 0, .8));
+            var i = Math.floor((c - .6) / .82);
+            limpar(M); ROTS.forEach(function (k) { realce(M, k, 0); });
+            Object.keys(M.HL).forEach(function (k) { M.HL[k].attr('opacity', 1); });
+            if (c >= .6 && i < T.length) {
+                var r = T[i];
+                barra.attr('opacity', .16).attr('y', y0 + passo * (i + 1.5) - passo / 2 + 1);
+                nomeM.text(r[0] + ' · ' + r[1]);
+                var dono = r[0].charAt(0) === 'r' ? r[0] : HOSTS4[r[0]][0];
+                realce(M, dono, 1);
+                r[3].forEach(function (v) {
+                    var viz = v.split(' ')[0];
+                    if (M.L[dono + '-' + viz]) { M.L[dono + '-' + viz].attr('stroke', COR.marca).attr('stroke-width', 4); realce(M, viz, .4); }
+                });
+            } else { barra.attr('opacity', 0); nomeM.text(''); }
+        };
+    }
+
+    /* ==========================================================
+       7. O MAPA DOS COMANDOS
+       Quatro etapas em fluxo: entrar, configurar, conferir,
+       testar. Um marcador percorre cada comando em ordem.
+       Ciclo 14 s, sereno, repouso 12,3 a 14 s.
+       ========================================================== */
+    function montarComandos(svg, F) {
+        var g = svg.append('g');
+        var E = [
+            ['1 · Entrar', 'no equipamento', ['telnet 127.0.0.1 1000X', '(roteador rX)', 'telnet 127.0.0.1 2000Y', '(host hY)']],
+            ['2 · Configurar', 'endereço e rotas', ['configure terminal', 'interface ethernetN', 'ipv4 address A M', 'exit', 'ipv4 route v1 R M S', 'end']],
+            ['3 · Conferir', 'o que ficou valendo', ['show running-config', 'show ipv4 route v1', 'show interfaces summary']],
+            ['4 · Testar', 'e achar onde parou', ['ping A vrf v1', 'traceroute A vrf v1']]
+        ];
+        var cw = F.W * .225, cTop = F.vy(.02), cH = F.vy(.84) - cTop;
+        var marcas = [];
+        E.forEach(function (e, i) {
+            var cx = F.W * (.13 + i * .248), x0 = cx - cw / 2;
+            g.append('rect').attr('x', x0).attr('y', cTop).attr('width', cw).attr('height', cH).attr('rx', 14).attr('fill', COR.fundo).attr('stroke', COR.marca).attr('stroke-width', 2);
+            g.append('rect').attr('x', x0).attr('y', cTop).attr('width', cw).attr('height', 56).attr('rx', 14).attr('fill', COR.marca);
+            txt(g, { x: cx, y: cTop + 20, s: 16, w: 800, c: COR.fundo, t: e[0] });
+            txt(g, { x: cx, y: cTop + 40, s: 12, w: 600, c: COR.fundo, t: e[1] });
+            if (i < 3) g.append('path').attr('d', 'M' + (x0 + cw + 4) + ',' + F.vy(.42) + ' l12,0 m-6,-6 l6,6 l-6,6').attr('fill', 'none').attr('stroke', COR.marca).attr('stroke-width', 2.5);
+            e[2].forEach(function (l, j) {
+                var y = cTop + 84 + j * 34, coment = l.charAt(0) === '(';
+                var m = g.append('rect').attr('x', x0 + 6).attr('y', y - 13).attr('width', cw - 12).attr('height', 26).attr('rx', 6).attr('fill', COR.marca).attr('opacity', 0);
+                txt(g, { x: x0 + 14, y: y, a: 'start', s: coment ? 11.5 : 12.5, w: coment ? 500 : 700, f: coment ? 'inherit' : MONO, c: coment ? COR.suave : COR.tinta, t: l });
+                if (!coment) marcas.push(m);
+            });
+        });
+        txt(g, { x: F.W / 2, y: F.vy(.92), s: 13.5, w: 600, f: MONO, c: COR.suave, t: 'A = endereço · M = máscara · R = rede de destino · S = próximo salto' });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14;
+            g.attr('opacity', fa(t, 0, .8));
+            marcas.forEach(function (m, i) { m.attr('opacity', .2 * Math.sin(Math.PI * fa(c, .8 + i * .9, 1.7 + i * .9))); });
+        };
+    }
+
+    /* ==========================================================
+       8. ONDE O PACOTE PAROU?
+       O ping de h1 para h4 falha; o traceroute para depois do
+       Rio; entra no r3, confere a tabela, falta a rota; com ela,
+       o ping chega a Curitiba.
+       Ciclo 20 s, sereno, repouso 17,6 a 19,4 s.
+       ========================================================== */
+    function montarOnde(svg, F) {
+        var g = svg.append('g');
+        var M = mapa(g, F, F.W * .2, F.vy(0), F.alturaUtil, { ids: true, rotH: true, rs: 11, zoom: true, w: F.W * .4 });
+        var tx = F.W * .42, tw = F.W * .565, tTop = F.vy(0), tH = F.vy(1) - tTop;
+        terminal(g, tx, tTop, tw, tH, 'telnet');
+        var L = [['h1#', 'ping 10.1.4.2 vrf v1', .6, 1.2], ['h1#', 'traceroute 10.1.4.2 vrf v1', 3.6, 4.4], ['', ' 1  10.1.1.1   r1 Vitória', 5.2, 5.3],
+                 ['', ' 2  10.0.13.2  r3 Rio', 6.2, 6.3], ['', ' 3  * * *', 7.2, 7.3], ['$ ', 'telnet 127.0.0.1 10003', 8.4, 9.2],
+                 ['r3#', 'show ipv4 route v1', 9.8, 10.5], ['r3(cfg)#', 'ipv4 route v1 10.1.4.0 255.255.255.0 10.0.36.2', 12.2, 13.8], ['h1#', 'ping 10.1.4.2 vrf v1', 14.4, 14.9]];
+        var passo = (tH - 40) / L.length;
+        var ls = L.map(function (l, i) {
+            var e = g.append('text').attr('x', tx + 12).attr('y', tTop + 40 + passo * (i + .5)).attr('dominant-baseline', 'middle').attr('font-family', MONO).attr('font-size', 12.5).attr('font-weight', 600);
+            return { el: e, p: e.append('tspan').attr('fill', COR.marca).text(l[0]), c: e.append('tspan').attr('fill', i === 4 ? COR.marca : COR.tinta), r: e.append('tspan').attr('font-weight', 800) };
+        });
+        var falta = txt(g, { x: tx + tw - 14, y: tTop + 40 + passo * 6.5, a: 'end', s: 12, w: 800, c: COR.marca, t: 'falta 10.1.4.0/24!' });
+        var pac = g.append('rect').attr('x', -7).attr('y', -7).attr('width', 14).attr('height', 14).attr('rx', 3).attr('fill', COR.marca);
+        var pare = g.append('g').attr('transform', 'translate(' + M.R.r3.x + ',' + (M.R.r3.y + 26) + ')');
+        pare.append('circle').attr('r', 12).attr('fill', COR.fundo).attr('stroke', COR.marca).attr('stroke-width', 3);
+        pare.append('text').attr('text-anchor', 'middle').attr('dominant-baseline', 'middle').attr('font-weight', 800).attr('font-size', 15).attr('fill', COR.marca).text('?');
+        var IDA = trajeto(M, ['h1', 'r1', 'r3']), OK = trajeto(M, ['h1', 'r1', 'r3', 'r6', 'r8', 'h4']);
+        return function (ms) {
+            var t = ms / 1000, c = t % 20, sai = fa(c, 19.4, 19.95);
+            g.attr('opacity', fa(t, 0, .8));
+            L.forEach(function (l, i) { digitar(ls[i].c, l[1], fa(c, l[2], l[3])); ls[i].el.attr('opacity', (c >= l[2] ? 1 : 0) * (1 - sai)); });
+            ls[0].r.text(serie(c, 1.6, .35, '.')).attr('fill', COR.suave);
+            ls[8].r.text(serie(c, 17.0, .14, '!')).attr('fill', COR.marca);
+            falta.attr('opacity', fa(c, 10.9, 11.3) * (1 - sai));
+            limpar(M); ROTS.forEach(function (k) { realce(M, k, 0); });
+            var p = null;
+            if (c >= 1.2 && c < 3.2) p = naPolilinha(IDA, eO(fa(c, 1.2, 3.0)));
+            if (c >= 15.0 && c < 17.4) p = naPolilinha(OK, eIO(fa(c, 15.0, 17.2)));
+            pac.attr('opacity', p ? (c < 4 ? 1 - fa(c, 2.6, 3.2) : 1) : 0); if (p) pac.attr('x', p.x - 7).attr('y', p.y - 7);
+            if (c >= 5.2 && c < 15) { realce(M, 'r1', fa(c, 5.2, 5.5)); realce(M, 'r3', fa(c, 6.2, 6.5)); }
+            var achou = fa(c, 7.3, 7.6) * (1 - fa(c, 14.2, 14.6));
+            pare.attr('opacity', achou);
+            if (c >= 13.8 && c < 19.4) marcarCaminho(M, ['h1', 'r1', 'r3', 'r6', 'r8'], COR.marca, fa(c, 13.8, 14.2));
+        };
+    }
+
+    /* ==========================================================
+       9. DICAS ANTES DE DIGITAR
+       Ciclo 13 s, sereno; uma dica em destaque por vez.
+       ========================================================== */
+    function montarDicas(svg, F) {
+        var g = svg.append('g');
+        var D = [
+            ['Vizinho primeiro', 'configure os dois lados do enlace e pingue o vizinho antes de qualquer rota'],
+            ['Toda ida tem volta', 'a resposta também precisa de rota, no caminho de volta'],
+            ['Próximo salto conectado', 'o próximo salto tem que estar numa rede ligada ao roteador'],
+            ['Traceroute acha o ponto', 'o último salto que respondeu é onde você entra por telnet'],
+            ['show ipv4 route v1', 'confira a tabela antes de culpar o vizinho'],
+            ['Guarde seus comandos', 'mantenha um arquivo de texto: o run.sh recomeça a topologia do zero']
+        ];
+        var cw = F.W * .3, chh = F.alturaUtil * .4;
+        var cards = D.map(function (d, i) {
+            var col = i % 3, lin = Math.floor(i / 3);
+            var x = F.W * (.18 + col * .32), y = F.vy(.03 + lin * .5);
+            var c = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+            var r = c.append('rect').attr('x', -cw / 2).attr('y', 0).attr('width', cw).attr('height', chh).attr('rx', 14).attr('fill', COR.fundo).attr('stroke', N(.25)).attr('stroke-width', 2);
+            c.append('circle').attr('cx', -cw / 2 + 28).attr('cy', 30).attr('r', 15).attr('fill', COR.marca);
+            txt(c, { x: -cw / 2 + 28, y: 31, s: 15, w: 800, c: COR.fundo, t: String(i + 1) });
+            txt(c, { x: -cw / 2 + 52, y: 30, a: 'start', s: 15, w: 800, f: i === 4 ? MONO : 'inherit', c: COR.marca, t: d[0] });
+            /* quebra simples em até 3 linhas */
+            var pal = d[1].split(' '), linhas = [''], lim = 34;
+            pal.forEach(function (p) { var u = linhas.length - 1; if ((linhas[u] + ' ' + p).trim().length > lim) linhas.push(p); else linhas[u] = (linhas[u] + ' ' + p).trim(); });
+            linhas.forEach(function (l, j) { txt(c, { x: -cw / 2 + 20, y: 66 + j * 20, a: 'start', s: 13.5, w: 500, c: COR.tinta, t: l }); });
+            return { g: c, r: r };
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 13;
+            cards.forEach(function (o, i) {
+                o.g.attr('opacity', fa(t, .3 + i * .35, .8 + i * .35));
+                var foco = Math.sin(Math.PI * fa(c, 2.5 + i * 1.6, 4.0 + i * 1.6));
+                o.r.attr('stroke', foco > .1 ? COR.marca : N(.25)).attr('stroke-width', 2 + 2 * foco);
+            });
+        };
+    }
+
+    /* ==========================================================
+       10. CADA GRUPO, UMA REGIÃO
+       As regiões acendem uma a uma; depois o ping de Vitória a
+       Curitiba atravessa as fronteiras dos grupos.
+       Ciclo 14 s, sereno, repouso 12 a 14 s.
+       ========================================================== */
+    function montarGrupos(svg, F) {
+        var g = svg.append('g');
+        var M = mapa(g, F, F.W * .27, F.vy(0), F.alturaUtil, { ids: true, rotH: true, rs: 12, zoom: true, w: F.W * .5 });
+        var G = [['Grupo 1 · Nordeste', ['r2', 'r9', 'r7'], 'Salvador, Aracaju, Fortaleza'], ['Grupo 2 · ES e MG', ['r1', 'r4'], 'Vitória, Belo Horizonte'],
+                 ['Grupo 3 · RJ e SP', ['r3', 'r6'], 'Rio, São Paulo'], ['Grupo 4 · Centro e Sul', ['r5', 'r8'], 'Brasília, Curitiba']];
+        var x = F.W * .76;
+        var caixas = G.map(function (gr, i) {
+            var c = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.1 + i * .2) + ')');
+            var r = c.append('rect').attr('x', -F.W * .21).attr('y', -32).attr('width', F.W * .42).attr('height', 64).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.25)).attr('stroke-width', 2);
+            txt(c, { y: -10, s: 15, w: 800, c: COR.marca, t: gr[0] });
+            txt(c, { y: 12, s: 13, w: 500, c: COR.tinta, t: gr[2] });
+            return r;
+        });
+        var teste = txt(g, { x: x, y: F.vy(.92), s: 14, w: 700, c: COR.marca, t: 'teste da turma: h1 (Vitória) pinga h4 (Curitiba)' });
+        var pac = g.append('rect').attr('x', -7).attr('y', -7).attr('width', 14).attr('height', 14).attr('rx', 3).attr('fill', COR.acento);
+        var P = trajeto(M, ['h1', 'r1', 'r3', 'r6', 'r8', 'h4']);
+        return function (ms) {
+            var t = ms / 1000, c = t % 14;
+            g.attr('opacity', fa(t, 0, .8));
+            ROTS.forEach(function (k) { realce(M, k, 0); });
+            G.forEach(function (gr, i) {
+                var k = Math.sin(Math.PI * fa(c, .8 + i * 1.8, 2.6 + i * 1.8));
+                caixas[i].attr('stroke', k > .1 ? COR.marca : N(.25)).attr('stroke-width', 2 + 2 * k);
+                gr[1].forEach(function (r) { realce(M, r, k); });
+            });
+            teste.attr('opacity', fa(c, 8.2, 8.6) * (1 - fa(c, 13.2, 13.8)) + .3);
+            var kp = fa(c, 8.6, 11.6);
+            var p = naPolilinha(P, eIO(kp));
+            pac.attr('opacity', kp > 0 && kp < 1 ? 1 : 0).attr('x', p.x - 7).attr('y', p.y - 7);
+            limpar(M);
+            if (c >= 8.6 && c < 13.2) marcarCaminho(M, ['h1', 'r1', 'r3', 'r6', 'r8'], COR.acento, fa(c, 8.6, 9));
+        };
+    }
+
+    function ligar() {
+        cena('stage-capa', function (s, F) { return montarFundo(s, F, F.W * .5); });
+        cena('stage-rede', montarRede);
+        cena('stage-regra', montarRegra);
+        cena('stage-caminhos', montarCaminhos);
+        cena('stage-padrao', montarPadrao);
+        cena('stage-conexoes', montarConexoes);
+        cena('stage-comandos', montarComandos);
+        cena('stage-onde', montarOnde);
+        cena('stage-dicas', montarDicas);
+        cena('stage-grupos', montarGrupos);
+        cena('stage-fim', function (s, F) { return montarFundo(s, F, F.W * .5, ['IPs pela regra', 'rotas', 'rota padrão', 'ping 4 hosts', 'traceroute']); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+    else ligar();
+})();
+</script>
+
+
+<script>
+/* ==============================================================
+   Navegação slide a slide: setas, PageUp/Down e espaço.
+
+   As guardas importam: durante a EDIÇÃO (tecla E) e a PINTURA
+   (tecla P) o teclado pertence a esses modos. Sem isso, arrastar
+   um elemento com a seta trocaria de slide no meio da edição.
+   ============================================================== */
+(function () {
+    'use strict';
+    var secs = Array.prototype.slice.call(document.querySelectorAll('body > section'));
+    function atual() {
+        var meio = window.innerHeight / 2, achado = 0;
+        secs.forEach(function (s, i) {
+            var r = s.getBoundingClientRect();
+            if (r.top <= meio && r.bottom > meio) achado = i;
+        });
+        return achado;
+    }
+    function ir(d) {
+        var de = atual(), i = Math.max(0, Math.min(secs.length - 1, de + d));
+        if (i === de) return;
+        secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (document.body.classList.contains('me-on') || document.body.classList.contains('md-on')) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Spacebar'].indexOf(e.key) !== -1) { e.preventDefault(); ir(1); }
+        else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) !== -1) { e.preventDefault(); ir(-1); }
+    });
+
+    /* ---------- desenho (tecla P) pertence AO SLIDE ----------
+       O mira-draw pinta num <canvas> único, fixo sobre a janela: sem
+       isto, o traço feito num slide fica pairando sobre todos os outros,
+       como se você tivesse riscado a tela e não o slide.
+
+       Aqui os traços são guardados por slide e trocados junto com ele:
+       sai do slide, o desenho sai; volta, o desenho volta. Usa a API
+       pública `getShapes`/`setShapes` do mira-draw, sem tocar no módulo.
+
+       No palco do mira-remote o desenho é da shell (modelo global
+       sincronizado com o celular), então lá isto não se mete. */
+    var porSlide = {}, ultimo = -1;
+    function trocarDesenho() {
+        if (window.__MIRA_REMOTE_STAGE__) return;
+        var md = window.miraDraw;
+        if (!md || !md.getShapes || !md.setShapes) return;   // deck sem a caneta
+        var i = atual();
+        if (i === ultimo) return;
+        if (ultimo >= 0) porSlide[ultimo] = md.getShapes();  // guarda o que estava
+        ultimo = i;
+        md.setShapes(porSlide[i] || []);
+    }
+    window.addEventListener('load', function () { ultimo = atual(); });
+    window.addEventListener('scroll', trocarDesenho, { passive: true });
+})();
+</script>
+
+<script defer src="mira/mira-edit.js"></script>
+<script defer src="mira/mira-edit-free.js"></script>
+<script defer src="mira/mira-draw.js"></script>
+</body>
+</html>

@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>HTTP e NGINX · Redes de Computadores II</title>
+
+<!-- ==========================================================
+     MIRA-DEFAULT · template oficial padrão do Mira
+     ----------------------------------------------------------
+     Um slide = um título em cima e uma animação ocupando todo o
+     resto do quadro 16:9. Sem card, sem pílulas, sem moldura: a
+     animação É o slide.
+
+     Veio do mira-studio-full, mas SÓ a parte de animação. Ficaram
+     de fora, de propósito, as coisas que existem para gravar:
+       - regra dos terços (animação 2/3 + câmera 1/3)
+       - layout de câmera cheia
+       - teleprompter e gravador
+     Slide comum não tem câmera. Quem precisa gravar usa
+     /mira-studio-full (16:9) ou /mira-studio (9:16), que seguem
+     existindo com essas peças.
+
+     ESTRUTURA DE UM SLIDE DE CONTEÚDO (é o contrato; os agentes
+     de animação procuram .anim-stage):
+
+       <section>
+         <div class="slide-main">
+           <h2>Título <span class="accent">destacado</span></h2>
+           <div class="anim-stage"><svg id="..."></svg></div>
+         </div>
+       </section>
+
+     O PALCO OCUPA O QUADRO INTEIRO, de borda a borda: o .anim-stage
+     é absoluto e cobre a <section> toda, por baixo do título. Não é
+     mais "o que sobra depois do título".
+
+     O TÍTULO FICA POR CIMA de tudo que é do template. A faixa de
+     z-index deste arquivo vai até 10; os módulos de autoria
+     (mira-draw, mira-edit) usam 99998 e acima, e continuam acima do
+     título de propósito, senão não daria para desenhar nem editar
+     por cima dele.
+
+     A ANIMAÇÃO EVITA A FAIXA DO TÍTULO. O palco() mede o título e
+     entrega a faixa livre em unidades do viewBox:
+
+       F.topo         y onde a área livre começa (abaixo do título)
+       F.alturaUtil   altura dessa área
+       F.vy(k)        mapeia 0..1 na faixa livre. Use no lugar de F.H * k
+
+     Regra: nada FOCAL acima de F.topo. Ambiente pode atravessar,
+     porque atrás do título ele lê como profundidade, não como
+     conflito. Os 50px de padding continuam sendo a área segura das
+     bordas.
+     ========================================================== -->
+<link href="assets/vendor/inter.css" rel="stylesheet">
+<script src="assets/vendor/d3.v7.min.js"></script>
+<style>
+/* @MIRA:THEME:START */
+/* MIRA THEME: light-minimal com a cor do Ifes
+   Fundo claro, tipografia escura. Primária = verde institucional
+   do Ifes (#2F9E41), acento = verde escuro para texto sobre fundo claro. */
+:root {
+    --mira-primary: #2F9E41;
+    --mira-crop: #35D07F;
+    --mira-bg: #FAFAF7;
+    --mira-text: #1A1A1A;
+    --mira-text-soft: rgba(26, 26, 26, 0.72);
+    --mira-text-softer: rgba(26, 26, 26, 0.50);
+    --mira-card-bg: rgba(255, 255, 255, 0.85);
+    --mira-card-border: rgba(0, 0, 0, 0.08);
+    --mira-glow-soft: rgba(47, 158, 65, 0.15);
+    --mira-glow-strong: rgba(47, 158, 65, 0.25);
+    --mira-icon-bg: rgba(47, 158, 65, 0.15);
+    --mira-icon-border: rgba(47, 158, 65, 0.30);
+    --mira-pill-bg: rgba(0, 0, 0, 0.03);
+    --mira-pill-border: rgba(0, 0, 0, 0.08);
+    --mira-stage-glow: rgba(47, 158, 65, 0.06);
+    --mira-accent-2: #1E7A30;
+}
+
+/* ============================================================
+   MIRA — base.css
+   Estrutura compartilhada por todos os temas.
+   Os temas definem apenas as CSS variables (--mira-*).
+   ============================================================ */
+
+body {
+    background: var(--mira-bg);
+    min-height: 100vh;
+    color: var(--mira-text);
+    font-family: 'Inter', sans-serif;
+}
+
+.primary-color { color: var(--mira-primary); }
+.primary-bg { background: var(--mira-primary); }
+
+.glass-card {
+    background: var(--mira-card-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--mira-card-border);
+    box-shadow: 0 10px 30px var(--mira-glow-soft);
+    transition: all 0.3s ease;
+    border-radius: 0.75rem;
+}
+
+.glass-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px var(--mira-glow-strong);
+}
+
+.icon-hero {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    background: var(--mira-icon-bg);
+    border: 1px solid var(--mira-icon-border);
+}
+
+.attribute-pill {
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    transition: all 0.25s ease;
+    border-radius: 9999px;
+}
+
+.attribute-pill:hover {
+    background: var(--mira-icon-bg);
+    border-color: var(--mira-icon-border);
+    transform: translateY(-3px);
+}
+
+/* Palco de animação D3 — tamanho padrão do canvas */
+.anim-stage {
+    width: 100%;
+    height: clamp(400px, 60vh, 620px);
+    background: radial-gradient(circle at 50% 50%, var(--mira-stage-glow), transparent 70%);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.anim-stage svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.replay-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    color: var(--mira-text-soft);
+    border-radius: 9999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.replay-btn:hover {
+    background: var(--mira-icon-bg);
+    color: var(--mira-primary);
+}
+
+.text-soft { color: var(--mira-text-soft); }
+.text-softer { color: var(--mira-text-softer); }
+
+@keyframes mira-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.08); opacity: 0.85; }
+}
+
+@keyframes mira-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@keyframes mira-gradient-shift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* @MIRA:THEME:END */
+
+/* ----------------------------------------------------------
+   A estrutura vem DEPOIS do bloco do tema de propósito: o
+   "npx mira-animator new --theme=..." troca só aquele bloco, e
+   o que está aqui embaixo precisa continuar valendo por cima do
+   que o tema trouxer.
+   ---------------------------------------------------------- */
+:root {
+    --accent: var(--mira-primary);
+    --bg: var(--mira-bg);
+    --ink: var(--mira-text);
+    --muted: var(--mira-text-soft);
+    --line: var(--mira-card-border);
+    /* quadro 16:9 que cabe inteiro na janela */
+    --fmt-w: min(100vw, calc(100vh * 16 / 9));
+    --fmt-h: calc(var(--fmt-w) * 9 / 16);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: #000000; scroll-behavior: smooth; scroll-snap-type: y proximity; }
+/* sem barra de rolagem: ela roubaria largura do quadro e criaria
+   scroll horizontal em tela cheia. Navegue por seta ou roda. */
+html { scrollbar-width: none; overflow-x: hidden; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+body {
+    background: #000000;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+body > section {
+    position: relative;
+    width: var(--fmt-w);
+    height: var(--fmt-h);
+    min-height: var(--fmt-h);
+    /* centraliza o quadro: em tela que não é 16:9 a sobra vira
+       faixa cinza acima e abaixo, nunca o slide seguinte */
+    margin: calc((100vh - var(--fmt-h)) / 2) 0;
+    scroll-margin-top: calc((100vh - var(--fmt-h)) / 2);
+    overflow: hidden;
+    background: var(--bg);
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+}
+
+/* DIRETIVA DA CAPA: o título do primeiro slide nunca quebra
+   deixando artigo ou preposição sozinho na linha de baixo. */
+body > section:first-of-type h1,
+body > section:first-of-type h2 { text-wrap: balance; }
+
+h1 { font-size: clamp(34px, 7.4vh, 72px); line-height: 1.02; letter-spacing: -.02em; font-weight: 800; }
+h2 { font-size: clamp(28px, 4.6vh, 46px); line-height: 1.1; letter-spacing: -.01em; font-weight: 800; }
+p  { font-size: clamp(15px, 2vh, 20px); line-height: 1.5; color: var(--muted); }
+.accent { color: var(--accent); }
+
+/* ---------- capa e encerramento: texto centrado no quadro ---------- */
+.slide-centro {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 50px;
+    text-align: center;
+}
+.slide-centro .marca {
+    font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--mira-text-softer);
+}
+
+/* ---------- slide de conteúdo: título em cima, animação no resto ---------- */
+.slide-main {
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 50px;              /* área segura */
+}
+/* o título fica POR CIMA do palco, que agora passa por baixo dele.
+   z-index 10 é o teto deste template; mira-draw e mira-edit vivem em
+   99998 e acima, e continuam por cima do título de propósito, senão
+   não daria para desenhar nem editar sobre ele. */
+.slide-main h2 {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+}
+
+/* o palco: O QUADRO INTEIRO, de borda a borda.
+
+   `inset: 0` resolve contra a <section>, porque o .slide-main é
+   estático e a <section> é `position: relative`. Sair do fluxo é o
+   que faz o palco passar POR BAIXO do título em vez de começar
+   depois dele.
+
+   Os resets de fundo e raio não são enfeite. Quando o
+   "new --theme=..." injeta o base.css, ele traz `.anim-stage` com
+   altura fixa (clamp 400-620px), glow radial e cantos arredondados,
+   que é a linguagem de CARD. Aqui o palco É o slide: sem neutralizar
+   isso, o deck gerado sai com uma caixinha arredondada no meio, que
+   é exatamente o que este template existe para não ser. */
+.anim-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    background: none;
+    border-radius: 0;
+}
+.anim-stage svg { width: 100%; height: 100%; display: block; }
+
+/* @MIRA:RESPONSIVE:START */
+/* ============================================================
+   MIRA — responsive.css  (camada de reflow mobile-first)
+   Objetivo: TODO slide 16:9 do Mira vira legível no celular em
+   retrato SEM arquivo mobile separado. O mesmo deck se reorganiza:
+   fontes encolhem, grids empilham, padding reduz, palcos escalam.
+
+   Estratégia: os decks nascem "desktop-first" (classes Tailwind com
+   tamanhos fixos: text-6xl, p-10, ...). Esta camada sobrescreve essas
+   classes abaixo de 640px. Usa !important de propósito — precisa
+   vencer o Tailwind CDN (injetado em runtime) em decks legados sem
+   reescrever o HTML. Os clamps têm teto ~= valor desktop, então em
+   telas largas nada muda; só encolhem no estreito.
+   ============================================================ */
+
+/* Guarda universal contra overflow horizontal (o "print cortado" no zap). */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas, iframe, table, pre { max-width: 100%; }
+
+@media (max-width: 640px) {
+
+  /* --- Tipografia fluida: encolhe títulos gigantes no celular --- */
+  .text-9xl { font-size: clamp(3rem, 12vw, 5rem)      !important; line-height: 1.05 !important; }
+  .text-8xl { font-size: clamp(2.75rem, 11vw, 4.5rem) !important; line-height: 1.06 !important; }
+  .text-7xl { font-size: clamp(2.25rem, 10vw, 3.75rem)!important; line-height: 1.08 !important; }
+  .text-6xl { font-size: clamp(2rem, 9vw, 3rem)       !important; line-height: 1.1  !important; }
+  .text-5xl { font-size: clamp(1.75rem, 8vw, 2.5rem)  !important; line-height: 1.12 !important; }
+  .text-4xl { font-size: clamp(1.5rem, 7vw, 2rem)     !important; line-height: 1.15 !important; }
+  .text-3xl { font-size: clamp(1.35rem, 6vw, 1.75rem) !important; line-height: 1.2  !important; }
+  .text-2xl { font-size: clamp(1.2rem, 5vw, 1.5rem)   !important; line-height: 1.25 !important; }
+  .text-xl  { font-size: clamp(1.05rem, 4.5vw, 1.25rem)!important; line-height: 1.3 !important; }
+
+  /* Títulos: quebram entre palavras; só partem uma palavra se ela sozinha
+     estourar a largura. Sem hyphens:auto — em PT ele hifena no meio
+     ("pode-rosas") e fica feio em título de display. */
+  h1, h2, h3 { overflow-wrap: break-word; }
+
+  /* --- Espaçamento: paddings de desktop sufocam o celular --- */
+  .p-12 { padding: 1.25rem !important; }
+  .p-10 { padding: 1.15rem !important; }
+  .p-8  { padding: 1.05rem !important; }
+  .px-12, .px-10 { padding-left: 1.15rem !important; padding-right: 1.15rem !important; }
+  .px-8 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .py-16 { padding-top: 2.5rem !important; padding-bottom: 2.5rem !important; }
+  .gap-8 { gap: 1rem !important; }
+  .gap-10, .gap-12 { gap: 1.25rem !important; }
+
+  /* --- Layout: seção de slide sempre alcançável pelo topo ---
+     min-h-screen + justify-center clipa o topo quando o conteúdo é
+     maior que a tela. No celular, ancora no topo e deixa rolar. */
+  .min-h-screen {
+    min-height: 100dvh !important;
+    height: auto !important;
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+  .min-h-screen.justify-center,
+  .min-h-screen.items-center { justify-content: flex-start !important; }
+
+  /* --- Grids/flex de 2+ colunas empilham (redundante ao md: do
+         Tailwind, mas cobre grids sem breakpoint declarado). --- */
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 { grid-template-columns: 1fr !important; }
+
+  /* --- Palco de animação (D3/SVG/canvas): nunca estoura a largura,
+         mantém proporção e encolhe a altura. --- */
+  .anim-stage {
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    min-height: 0 !important;
+  }
+
+  /* --- Tabelas: fonte menor + rolagem horizontal se precisar. --- */
+  table { font-size: 0.82rem !important; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+
+  /* --- Controles flutuantes respeitam a safe-area do iPhone. --- */
+  #mira-next, #next-card {
+    bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    right: max(1rem, env(safe-area-inset-right)) !important;
+    width: 44px !important; height: 44px !important;
+  }
+}
+/* @MIRA:RESPONSIVE:END */
+
+/* ---------- marca Ifes Campus Cachoeiro: canto de todo slide; grande na capa ---------- */
+body > section::before {
+    content: ''; position: absolute; z-index: 11; pointer-events: none;
+    top: calc(var(--fmt-h) * .03); left: calc(var(--fmt-w) * .018);
+    width: calc(var(--fmt-h) * .12); height: calc(var(--fmt-h) * .12);
+    background: url(assets/ifes-cachoeiro.png) left top / contain no-repeat;
+}
+body > section:first-of-type::before { display: none; }
+.logo-capa { height: calc(var(--fmt-h) * .24); width: auto; margin-bottom: 6px; }
+
+.slide-centro { position: relative; z-index: 1; }
+.passos { font-size: clamp(14px, 1.9vh, 19px); color: var(--mira-text-soft); }
+.passos strong { color: var(--mira-primary); }
+</style>
+</head>
+<body>
+
+
+<!-- === SLIDE 1 · CAPA === -->
+<section>
+    <!-- @MIRA:SIZE 3/10 -->
+    <div class="anim-stage"><svg id="stage-capa" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <img class="logo-capa" src="assets/ifes-cachoeiro.png" alt="Instituto Federal do Espírito Santo, Campus Cachoeiro de Itapemirim">
+        <span class="marca">Redes de Computadores II · Aula 12</span>
+        <h1>HTTP: a <span class="accent">língua da web</span></h1>
+        <p>Rafael Silva Guimarães · 2027</p>
+    </div>
+</section>
+
+<!-- === SLIDE 2 === -->
+<section>
+    <div class="slide-main">
+        <h2>O que acontece ao dar <span class="accent">Enter</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-enter" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 3 === -->
+<section>
+    <div class="slide-main">
+        <h2>DNS: o nome vira <span class="accent">número</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-dns" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 4 === -->
+<section>
+    <div class="slide-main">
+        <h2>Anatomia de uma <span class="accent">URL</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-url" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 5 === -->
+<section>
+    <div class="slide-main">
+        <h2>A requisição é <span class="accent">texto</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-pedido" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 6 === -->
+<section>
+    <div class="slide-main">
+        <h2>A resposta: status, cabeçalhos e <span class="accent">corpo</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-resposta" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 7 === -->
+<section>
+    <div class="slide-main">
+        <h2>Códigos de <span class="accent">status</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-status" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 8 === -->
+<section>
+    <div class="slide-main">
+        <h2>GET busca, POST <span class="accent">envia</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-metodos" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 9 === -->
+<section>
+    <div class="slide-main">
+        <h2>Content-Type diz <span class="accent">o que é</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-tipo" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 10 === -->
+<section>
+    <div class="slide-main">
+        <h2>Uma página, <span class="accent">várias requisições</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-varias" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 11 === -->
+<section>
+    <div class="slide-main">
+        <h2>HTTP não lembra de <span class="accent">você</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-cookie" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 12 === -->
+<section>
+    <div class="slide-main">
+        <h2>Cache: <span class="accent">304 Not Modified</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-cache" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 13 === -->
+<section>
+    <div class="slide-main">
+        <h2>NGINX <span class="accent">no ar</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-nginx" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 14 === -->
+<section>
+    <div class="slide-main">
+        <h2>Publicar o <span class="accent">seu site</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-publicar" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 15 === -->
+<section>
+    <div class="slide-main">
+        <h2>Um site por <span class="accent">nome</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-server" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 16 === -->
+<section>
+    <div class="slide-main">
+        <h2>O cabeçalho Host <span class="accent">escolhe o site</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-host" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 17 === -->
+<section>
+    <div class="slide-main">
+        <h2>Os diários do <span class="accent">NGINX</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-logs" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 18 === -->
+<section>
+    <div class="slide-main">
+        <h2>HTTPS: o mesmo HTTP, <span class="accent">cifrado</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-https" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 19 === -->
+<section>
+    <div class="slide-main">
+        <h2>Quem garante o <span class="accent">banco</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-cadeia" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 20 === -->
+<section>
+    <div class="slide-main">
+        <h2>O que o navegador <span class="accent">confere</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-confere" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 21 · ENCERRAMENTO: atividade === -->
+<section>
+    <div class="anim-stage"><svg id="stage-fim" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <span class="marca">Atividade da aula</span>
+        <h2>O site da <span class="accent">turma</span></h2>
+        <p>Publique o seu site no NGINX, abra o F12, provoque um 404 e encontre a requisição no log.</p>
+        <p class="passos">Depois: <strong>acesse o site do colega por turma.local</strong></p>
+    </div>
+</section>
+
+<script>
+/* ==============================================================
+   Animações do deck. Cada cena é uma função de `ms` (sem estado
+   acumulado), então Replay, reentrada e loop nunca deixam dois
+   atores correndo juntos: o regente zera o relógio e o quadro é
+   recalculado do zero.
+   ============================================================== */
+(function () {
+    'use strict';
+
+    function cor(nome, reserva) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+        return v || reserva;
+    }
+    var COR = {
+        marca: cor('--mira-primary', '#FF904D'),
+        acento: cor('--mira-accent-2', '#FFC766'),
+        tinta: cor('--mira-text', '#ffffff'),
+        suave: cor('--mira-text-soft', N(.7)),
+        fraco: cor('--mira-text-softer', N(.5)),
+        linha: cor('--mira-card-border', N(.1)),
+        vidro: cor('--mira-card-bg', N(.05)),
+        fundo: cor('--mira-bg', '#000000')
+    };
+    /* neutro: a cor do texto do tema com alfa, para servir em fundo claro e escuro */
+    var RGB_TINTA = (function () { var c = d3.color(COR.tinta); return c ? c.r + ',' + c.g + ',' + c.b : '255,255,255'; })();
+    function N(a) { return 'rgba(' + RGB_TINTA + ',' + a + ')'; }
+    var MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+    function reger(svgId, quadro) {
+        var svg = document.getElementById(svgId);
+        var slide = svg && svg.closest('section');
+        if (!slide || typeof IntersectionObserver !== 'function') {
+            d3.timer(function (ms) { quadro(ms); });
+            return;
+        }
+        var relogio = null, visivel = false;
+        d3.timer(function (ms) {
+            if (!visivel) { quadro(0); return; }
+            if (relogio === null) relogio = ms;
+            quadro(ms - relogio);
+        });
+        new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (e) {
+                if (e.isIntersecting === visivel) return;
+                visivel = e.isIntersecting;
+                relogio = null;
+            });
+        }, { threshold: 0.6 }).observe(slide);
+    }
+
+    function palco(svgId) {
+        var svg = d3.select('#' + svgId);
+        if (svg.empty()) return null;
+        var caixa = svg.node().closest('.anim-stage');
+        var secao = caixa && caixa.closest ? caixa.closest('section') : null;
+        var titulo = secao && secao.querySelector
+            ? secao.querySelector('.slide-main h2, .slide-main h1')
+            : null;
+        var RESPIRO = 18;
+        var F = { W: 960, H: 460, topo: 0, alturaUtil: 460 };
+        F.vy = function (k) { return F.topo + F.alturaUtil * k; };
+        function casar() {
+            var r = caixa.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) F.H = Math.round(F.W * r.height / r.width);
+            svg.attr('viewBox', '0 0 ' + F.W + ' ' + F.H);
+            F.topo = 0;
+            if (titulo && titulo.getBoundingClientRect && r.height > 0) {
+                var t = titulo.getBoundingClientRect();
+                var basePx = Math.max(0, (t.bottom || 0) - (r.top || 0));
+                F.topo = Math.round(F.H * basePx / r.height) + RESPIRO;
+                F.topo = Math.min(F.topo, Math.round(F.H * 0.40));
+            }
+            /* respeita a área segura de baixo (50px do .slide-main) */
+            F.alturaUtil = F.H - F.topo - Math.round(F.H * 0.05);
+            if (caixa.style && caixa.style.setProperty) {
+                caixa.style.setProperty('--mira-titulo-h', F.topo + 'px');
+            }
+        }
+        casar();
+        window.addEventListener('resize', casar);
+        svg.selectAll('*').remove();
+        return { svg: svg, F: F };
+    }
+
+    /* ---------- utilitários ---------- */
+    function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function fa(t, a, b) { return cl((t - a) / (b - a)); }      /* progresso 0..1 da janela [a,b] */
+    function lp(a, b, k) { return a + (b - a) * k; }
+    var eO = d3.easeQuadOut, eI = d3.easeQuadIn, eIO = d3.easeQuadInOut, eS = d3.easeSinInOut;
+    function semente(s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+    function txt(g, o) {
+        return g.append('text').attr('x', o.x || 0).attr('y', o.y || 0)
+            .attr('text-anchor', o.a || 'middle').attr('dominant-baseline', 'middle')
+            .attr('font-size', o.s || 14).attr('font-weight', o.w || 600)
+            .attr('font-family', o.f || 'inherit').attr('fill', o.c || COR.tinta)
+            .attr('letter-spacing', o.ls || 0).text(o.t || '');
+    }
+    /* ponto ao longo de uma polilinha, por fração do comprimento total */
+    function naPolilinha(pts, k) {
+        var seg = [], tot = 0;
+        for (var i = 1; i < pts.length; i++) {
+            var l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            seg.push(l); tot += l;
+        }
+        var alvo = cl(k) * tot;
+        for (var j = 0; j < seg.length; j++) {
+            if (alvo <= seg[j] || j === seg.length - 1) {
+                var u = seg[j] ? cl(alvo / seg[j]) : 0;
+                return { x: lp(pts[j].x, pts[j + 1].x, u), y: lp(pts[j].y, pts[j + 1].y, u) };
+            }
+            alvo -= seg[j];
+        }
+        return pts[pts.length - 1];
+    }
+    /* monta a cena e a remonta no resize; o quadro devolvido é regido pelo slide */
+    function cena(id, montar) {
+        var p = palco(id); if (!p) return;
+        var q = montar(p.svg, p.F);
+        window.addEventListener('resize', function () { p.svg.selectAll('*').remove(); q = montar(p.svg, p.F); });
+        reger(id, function (ms) { q(ms); });
+    }
+
+
+    /* ---------- peças comuns deste deck ---------- */
+    /* equipamento: caixa com o nome; roteador em pílula na cor da marca */
+    function equip(g, x, y, nome, o) {
+        o = o || {};
+        var w = o.w || 92, h = o.h || 54, rt = nome.charAt(0) === 'r';
+        var e = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        e.append('rect').attr('class', 'corpo').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h)
+            .attr('rx', rt ? h / 2 : 10).attr('fill', COR.fundo)
+            .attr('stroke', rt ? COR.marca : N(.45)).attr('stroke-width', 2.5);
+        txt(e, { y: 1, s: o.s || 20, w: 800, f: MONO, c: rt ? COR.marca : COR.tinta, t: nome });
+        return e;
+    }
+    /* texto sendo digitado: mostra a fração k da string */
+    function digitar(el, s, k) { el.text(s.slice(0, Math.round(s.length * cl(k)))); }
+    /* painel de terminal */
+    function terminal(g, x, y, w, h, titulo) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12)
+            .attr('fill', N(.05)).attr('stroke', N(.25));
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 26).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) {
+            g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 13).attr('r', 4).attr('fill', N(.25));
+        });
+        txt(g, { x: x + w / 2, y: y + 13, s: 12, w: 600, c: COR.fraco, t: titulo });
+    }
+
+    /* ---------- peças do decks 07 e 08 ---------- */
+    function pacote(g, rot, cor) {
+        var p = g.append('g'), w = rot.length * 7.8 + 22;
+        p.append('rect').attr('x', -w / 2).attr('y', -13).attr('width', w).attr('height', 26).attr('rx', 13).attr('fill', cor || COR.marca);
+        txt(p, { y: 1, s: 12, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return p;
+    }
+    function ir(el, x, y, s) { el.attr('transform', 'translate(' + x + ',' + y + ')' + (s ? ' scale(' + s + ')' : '')); }
+    function caixa(g, x, y, w, h, o) {
+        o = o || {};
+        return g.append('rect').attr('x', x - w / 2).attr('y', y - h / 2).attr('width', w).attr('height', h).attr('rx', o.rx || 10)
+            .attr('fill', o.fill || COR.fundo).attr('stroke', o.stroke || N(.35)).attr('stroke-width', o.sw || 2);
+    }
+    /* bloco de código com destaque por linha; colore strings e palavras-chave */
+    var KW = /^(import|while|True|def|for|in|return|from)$/;
+    function codigo(g, x, y, w, h, titulo, linhas) {
+        terminal(g, x, y, w, h, titulo);
+        var passo = Math.min(28, (h - 50) / linhas.length), y0 = y + 44;
+        var barra = g.append('rect').attr('x', x + 6).attr('width', w - 12).attr('height', passo - 2).attr('rx', 5).attr('fill', COR.marca).attr('opacity', 0);
+        linhas.forEach(function (l, i) {
+            var yy = y0 + i * passo;
+            txt(g, { x: x + 24, y: yy, a: 'end', s: 11, w: 600, f: MONO, c: COR.fraco, t: String(i + 1) });
+            var e = g.append('text').attr('x', x + 34).attr('y', yy).attr('dominant-baseline', 'middle').attr('font-family', MONO)
+                .attr('font-size', 12.5).attr('font-weight', 600).style('white-space', 'pre');
+            l.split(/("[^"]*")/).forEach(function (parte) {
+                if (!parte) return;
+                if (parte.charAt(0) === '"') { e.append('tspan').attr('fill', COR.acento).text(parte); return; }
+                parte.split(/(\b\w+\b)/).forEach(function (p) {
+                    if (p) e.append('tspan').attr('fill', KW.test(p) ? COR.marca : COR.tinta).attr('font-weight', KW.test(p) ? 800 : 600).text(p);
+                });
+            });
+        });
+        return { foco: function (i, k) { barra.attr('opacity', i < 0 ? 0 : .18 * (k === undefined ? 1 : k)).attr('y', y0 + i * passo - passo / 2 + 1); } };
+    }
+    /* qual linha está em foco no instante c: lista de [inicio, linha] */
+    function linhaEm(c, roteiro) { var l = -1; roteiro.forEach(function (r) { if (c >= r[0]) l = r[1]; }); return l; }
+    function linhaTerm(g, x, y, s) {
+        var e = g.append('text').attr('x', x).attr('y', y).attr('dominant-baseline', 'middle').attr('font-family', MONO).attr('font-size', s || 12.5).attr('font-weight', 600).style('white-space', 'pre');
+        return { el: e, p: e.append('tspan').attr('fill', COR.marca), c: e.append('tspan').attr('fill', COR.tinta) };
+    }
+
+    function hostComPorta(g, F, x0, x1, y0, y1, porta) {
+        g.append('rect').attr('x', x0).attr('y', y0).attr('width', x1 - x0).attr('height', y1 - y0).attr('rx', 16).attr('fill', N(.04)).attr('stroke', N(.35)).attr('stroke-width', 2);
+        txt(g, { x: (x0 + x1) / 2, y: y0 + 18, s: 12, w: 700, f: MONO, c: COR.suave, t: 'Ubuntu · 127.0.0.1' });
+        var yp = (y0 + y1) / 2;
+        var slot = g.append('rect').attr('x', x0 - 10).attr('y', yp - 18).attr('width', 20).attr('height', 36).attr('rx', 4).attr('fill', COR.fundo).attr('stroke', N(.45)).attr('stroke-width', 2);
+        var rot = txt(g, { x: x0 - 16, y: yp - 30, a: 'start', s: 12, w: 800, f: MONO, c: COR.marca, t: ':' + porta });
+        return { slot: slot, rot: rot, yp: yp };
+    }
+    function socketIcone(g, rot) {
+        var s = g.append('g');
+        s.append('rect').attr('x', -60).attr('y', -20).attr('width', 120).attr('height', 40).attr('rx', 20).attr('fill', COR.marca);
+        txt(s, { y: 1, s: 13, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return s;
+    }
+
+    function some(c, a, b) { return 1 - fa(c, a, b); }
+    function viaja(el, c, a, b, x0, y0, x1, y1, arco) {
+        var k = fa(c, a, b), e = eIO(k);
+        el.attr('opacity', k > 0 && k < 1 ? 1 : 0); ir(el, lp(x0, x1, e), lp(y0, y1, e) - Math.sin(Math.PI * e) * (arco || 0));
+        return k;
+    }
+    /* ---------- peças do deck 10 ---------- */
+    function tubo(g, x0, y0, x1, y1) {
+        var t = g.append('g');
+        var a = t.append('line').attr('stroke', COR.marca).attr('stroke-width', 14).attr('stroke-linecap', 'round').attr('opacity', .16);
+        var b = t.append('line').attr('stroke', COR.marca).attr('stroke-width', 2).attr('stroke-dasharray', '6 5');
+        return {
+            g: t, mostra: function (k) {
+                var x = lp(x0, x1, cl(k)), y = lp(y0, y1, cl(k));
+                [a, b].forEach(function (l) { l.attr('x1', x0).attr('y1', y0).attr('x2', x).attr('y2', y); });
+                t.attr('opacity', k > 0 ? 1 : 0);
+            }
+        };
+    }
+    function chip(g, x, y, w, rot, cor, s) {
+        var cg = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        cg.append('rect').attr('x', -w / 2).attr('y', -17).attr('width', w).attr('height', 34).attr('rx', 17).attr('fill', COR.fundo).attr('stroke', cor || COR.marca).attr('stroke-width', 2);
+        txt(cg, { y: 1, s: s || 13, w: 800, f: MONO, c: cor || COR.marca, t: rot });
+        return cg;
+    }
+    /* sessão de terminal: linhas [prompt, texto, início, cor]; com prompt o texto é digitado */
+    function sessao(g, x, y, w, h, titulo, L, s) {
+        terminal(g, x, y, w, h, titulo);
+        s = s || 13;
+        var dy = s * 1.75;
+        var it = L.map(function (l, i) {
+            var lt = linhaTerm(g, x + 14, y + 44 + i * dy, s);
+            lt.p.text(l[0]); if (l[3]) lt.c.attr('fill', l[3]);
+            return { lt: lt, s: l[1], t: l[2], dur: l[0] ? Math.max(.5, l[1].length * .045) : .05 };
+        });
+        return function (c, sai) {
+            it.forEach(function (o) {
+                digitar(o.lt.c, o.s, fa(c, o.t, o.t + o.dur));
+                o.lt.el.attr('opacity', (c >= o.t ? 1 : 0) * (1 - (sai || 0)));
+            });
+        };
+    }
+    function pt(x, y) { return { x: x, y: y }; }
+    /* pacote ao longo de uma polilinha na janela [a,b] */
+    function anda(el, c, a, b, pts) {
+        var k = fa(c, a, b);
+        el.attr('opacity', k > 0 && k < 1 ? 1 : 0);
+        var p = naPolilinha(pts, eIO(k)); ir(el, p.x, p.y);
+    }
+    function nota(g, x, y, t, o) {
+        o = o || {};
+        return txt(g, { x: x, y: y, a: o.a, s: o.s || 14, w: o.w || 800, c: o.c || COR.marca, t: t });
+    }
+    function vm(g, x, y, nome, sub, cor, w) {
+        caixa(g, x, y, w || 150, 54, { stroke: cor || N(.45), sw: 2.5 });
+        txt(g, { x: x, y: y - 9, s: 13.5, w: 800, c: cor || COR.tinta, t: nome });
+        txt(g, { x: x, y: y + 12, s: 11.5, w: 700, f: MONO, c: COR.suave, t: sub });
+    }
+    /* janela de navegador com barra de endereço */
+    function nav(g, x, y, w, h, url) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 2);
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 36).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) { g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 18).attr('r', 4).attr('fill', N(.25)); });
+        g.append('rect').attr('x', x + 64).attr('y', y + 7).attr('width', w - 76).attr('height', 22).attr('rx', 11).attr('fill', COR.fundo).attr('stroke', N(.2));
+        var u = txt(g, { x: x + 76, y: y + 18, a: 'start', s: 12, w: 700, f: MONO, c: COR.tinta, t: url || '' });
+        return { url: u, x: x + 16, y: y + 50, w: w - 32, h: h - 60 };
+    }
+    function editor(g, x, y, w, h, nome) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 2);
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 34).attr('rx', 12).attr('fill', N(.08));
+        txt(g, { x: x + w - 14, y: y + 17, a: 'end', s: 11.5, w: 600, c: COR.fraco, t: 'Editor de Texto' });
+        return txt(g, { x: x + 14, y: y + 17, a: 'start', s: 12.5, w: 800, c: COR.tinta, t: nome });
+    }
+    /* chave lateral marcando um bloco de linhas */
+    function marcaBloco(g, x, y0, y1, rot, cor) {
+        var m = g.append('g');
+        m.append('path').attr('d', 'M' + x + ',' + y0 + ' h8 V' + y1 + ' h-8').attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 2.5);
+        txt(m, { x: x + 16, y: (y0 + y1) / 2, a: 'start', s: 13.5, w: 800, c: cor, t: rot });
+        return m;
+    }
+
+    /* ==========================================================
+       1 e 19. CAPA: GET vai, 200 OK volta
+       ========================================================== */
+    function montarCapa(svg, F) {
+        var g = svg.append('g'), y = F.H * .84, xa = F.W * .3, xb = F.W * .7;
+        g.append('line').attr('x1', xa + 80).attr('x2', xb - 80).attr('y1', y).attr('y2', y).attr('stroke', N(.25)).attr('stroke-width', 3);
+        vm(g, xa, y, 'navegador', '192.168.0.10', N(.45));
+        vm(g, xb, y, 'NGINX', '192.168.0.21:80', COR.marca);
+        var ida = pacote(g, 'GET /', COR.marca), volta = pacote(g, '200 OK', COR.tinta);
+        return function (ms) {
+            var t = ms / 1000, c = t % 8;
+            g.attr('opacity', .6 * fa(t, 0, 1));
+            viaja(ida, c, .8, 2.4, xa + 90, y - 26, xb - 90, y - 26, 12);
+            viaja(volta, c, 3.2, 4.8, xb - 90, y + 26, xa + 90, y + 26, -12);
+        };
+    }
+
+    /* ==========================================================
+       2. O QUE ACONTECE AO DAR ENTER
+       GET /index.html em cinco passos, devagar.
+       Ciclo 28 s, sereno, repouso 22,6 a 27,4 s.
+       ========================================================== */
+    function montarEnter(svg, F) {
+        var g = svg.append('g'), xb = F.W * .86, y = F.vy(.36), yD = F.vy(.06);
+        var nv = nav(g, F.W * .015, F.vy(.18), F.W * .275, F.vy(.56) - F.vy(.18), 'www.turma.com.br/index.html');
+        nv.url.attr('font-size', 10);
+        var pag = g.append('g');
+        [[30, COR.marca], [14, N(.3)], [14, N(.3)], [14, N(.2)]].forEach(function (r, i) {
+            pag.append('rect').attr('x', nv.x).attr('y', nv.y + [0, 44, 66, 88][i]).attr('width', nv.w * [1, .9, .7, .8][i]).attr('height', r[0]).attr('rx', 4).attr('fill', r[1]);
+        });
+        txt(pag, { x: nv.x + 8, y: nv.y + 15, a: 'start', s: 12, w: 800, c: COR.fundo, t: 'index.html' });
+        vm(g, xb, y, 'servidor NGINX', '203.0.113.10:80', COR.marca, 180);
+        var arq = chip(g, xb, y + 56, 150, '/index.html', COR.marca, 12);
+        vm(g, F.W / 2, yD, 'servidor DNS', 'quem é www.turma.com.br?', N(.45), 250);
+        g.append('line').attr('x1', F.W * .29).attr('x2', xb - 92).attr('y1', y).attr('y2', y).attr('stroke', N(.25)).attr('stroke-width', 2);
+        var tb = tubo(g, F.W * .29, y, xb - 92, y);
+        var dq = pacote(g, 'www.turma.com.br?', COR.acento), dr = pacote(g, '203.0.113.10', COR.acento);
+        var H = ['SYN', 'SYN-ACK', 'ACK'].map(function (s) { return pacote(g, s, N(.5)); });
+        var get = pacote(g, 'GET /index.html', COR.marca), ok = pacote(g, '200 OK + index.html', COR.tinta);
+        /* o texto da requisição e da resposta, por extenso */
+        var xq = F.W * .55, yq = F.vy(.5);
+        var req = g.append('g');
+        caixa(req, xq, yq + 18, F.W * .42, 64, { fill: N(.04), stroke: COR.marca });
+        txt(req, { x: xq - F.W * .2, y: yq + 6, a: 'start', s: 13, w: 800, f: MONO, c: COR.marca, t: 'GET /index.html HTTP/1.1' });
+        txt(req, { x: xq - F.W * .2, y: yq + 30, a: 'start', s: 13, w: 700, f: MONO, c: COR.tinta, t: 'Host: www.turma.com.br' });
+        var res = g.append('g');
+        caixa(res, xq, yq + 18, F.W * .42, 64, { fill: N(.04), stroke: COR.tinta });
+        txt(res, { x: xq - F.W * .2, y: yq + 6, a: 'start', s: 13, w: 800, f: MONO, c: COR.marca, t: 'HTTP/1.1 200 OK' });
+        txt(res, { x: xq - F.W * .2, y: yq + 30, a: 'start', s: 13, w: 700, f: MONO, c: COR.tinta, t: 'Content-Type: text/html  + o HTML' });
+        var P = [['1', 'DNS: nome vira IP'], ['2', 'TCP: conexão na porta 80'], ['3', 'GET /index.html'], ['4', '200 OK com o HTML'], ['5', 'o navegador desenha']];
+        var passos = P.map(function (p, i) {
+            var x = F.W * (.12 + i * .19), pg = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.86) + ')');
+            var r = pg.append('rect').attr('x', -F.W * .088).attr('y', -26).attr('width', F.W * .176).attr('height', 52).attr('rx', 12).attr('stroke-width', 2);
+            var n = txt(pg, { y: -9, s: 15, w: 800, c: COR.marca, t: p[0] });
+            var d = txt(pg, { y: 12, s: 11.5, w: 700, c: COR.tinta, t: p[1] });
+            return { r: r, n: n, d: d };
+        });
+        var X0 = F.W * .3, X1 = xb - 100;
+        var T = [1.0, 6.6, 13.2, 17.4, 21.0], FIM = [6.0, 12.6, 16.8, 20.6, 26.0];
+        return function (ms) {
+            var t = ms / 1000, c = t % 28, sai = fa(c, 27.4, 27.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(dq, c, 1.0, 3.0, X0, F.vy(.24), F.W / 2 - 60, yD + 30, 0);
+            viaja(dr, c, 3.6, 5.6, F.W / 2 - 60, yD + 30, X0, F.vy(.24), 0);
+            [[6.6, 8.0], [8.6, 10.0], [10.6, 12.0]].forEach(function (w, i) { viaja(H[i], c, w[0], w[1], i === 1 ? X1 : X0, y, i === 1 ? X0 : X1, y, i === 1 ? -14 : 14); });
+            tb.mostra(eIO(fa(c, 12.0, 12.8)));
+            viaja(get, c, 13.2, 15.6, X0 + 40, y - 24, X1 - 40, y - 24, 0);
+            req.attr('opacity', fa(c, 13.6, 14.0) * (1 - fa(c, 16.8, 17.2)));
+            arq.attr('stroke-width', 1).select('rect').attr('stroke-width', 2 + 2 * Math.sin(Math.PI * fa(c, 15.6, 17.0)));
+            viaja(ok, c, 17.4, 19.8, X1 - 40, y + 24, X0 + 40, y + 24, 0);
+            res.attr('opacity', fa(c, 17.6, 18.0) * (1 - fa(c, 20.6, 21.0)));
+            pag.attr('opacity', fa(c, 21.0, 22.6));
+            passos.forEach(function (p, i) {
+                var on = c >= T[i] && c < FIM[i], feito = c >= FIM[i];
+                p.r.attr('fill', on ? COR.marca : COR.fundo).attr('stroke', on || feito ? COR.marca : N(.3));
+                p.n.attr('fill', on ? COR.fundo : COR.marca); p.d.attr('fill', on ? COR.fundo : COR.tinta);
+            });
+        };
+    }
+
+    /* ==========================================================
+       3. DNS: O NOME VIRA NÚMERO
+       Árvore de cima para baixo: raiz, TLDs (com bandeiras nos
+       de país), com.br/org.br/gov.br e a autoridade de
+       turma.com.br. O resolvedor pergunta um nível por vez.
+       Ciclo 26 s, sereno, repouso 22 a 25,4 s.
+       ========================================================== */
+    function bandeira(g, x, y, pais) {
+        var b = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')'), w = 24, h = 16;
+        if (pais === 'br') {
+            b.append('rect').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h).attr('fill', '#009C3B');
+            b.append('path').attr('d', 'M0,-6.5 L10,0 L0,6.5 L-10,0 Z').attr('fill', '#FFDF00');
+            b.append('circle').attr('r', 3.8).attr('fill', '#002776');
+        } else if (pais === 'jp') {
+            b.append('rect').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h).attr('fill', '#FFFFFF').attr('stroke', N(.3));
+            b.append('circle').attr('r', 4.5).attr('fill', '#BC002D');
+        } else if (pais === 'pt') {
+            b.append('rect').attr('x', -w / 2).attr('y', -h / 2).attr('width', w * .4).attr('height', h).attr('fill', '#006600');
+            b.append('rect').attr('x', -w / 2 + w * .4).attr('y', -h / 2).attr('width', w * .6).attr('height', h).attr('fill', '#FF0000');
+            b.append('circle').attr('cx', -w / 2 + w * .4).attr('r', 3.6).attr('fill', '#FFCC00');
+        } else if (pais === 'uk') {
+            b.append('rect').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h).attr('fill', '#012169');
+            var d = 'M' + (-w / 2) + ',' + (-h / 2) + ' L' + (w / 2) + ',' + (h / 2) + ' M' + (w / 2) + ',' + (-h / 2) + ' L' + (-w / 2) + ',' + (h / 2);
+            b.append('path').attr('d', d).attr('stroke', '#FFFFFF').attr('stroke-width', 3.2);
+            b.append('path').attr('d', d).attr('stroke', '#C8102E').attr('stroke-width', 1.2);
+            var cr = 'M0,' + (-h / 2) + ' V' + (h / 2) + ' M' + (-w / 2) + ',0 H' + (w / 2);
+            b.append('path').attr('d', cr).attr('stroke', '#FFFFFF').attr('stroke-width', 5);
+            b.append('path').attr('d', cr).attr('stroke', '#C8102E').attr('stroke-width', 2.8);
+        }
+        return b;
+    }
+    function montarDns(svg, F) {
+        var g = svg.append('g'), arv = g.append('g'), voo = g.append('g');
+        var L = [F.vy(.05), F.vy(.3), F.vy(.55), F.vy(.78)];
+        /* nós: id, rótulo, x, nível, pai, país */
+        var NOS = [['raiz', '. (raiz)', .62, 0, null], ['com', '.com', .3, 1, 'raiz'], ['org', '.org', .41, 1, 'raiz'], ['br', '.br', .58, 1, 'raiz', 'br'],
+                   ['jp', '.jp', .74, 1, 'raiz', 'jp'], ['pt', '.pt', .85, 1, 'raiz', 'pt'], ['uk', '.uk', .95, 1, 'raiz', 'uk'],
+                   ['combr', 'com.br', .46, 2, 'br'], ['orgbr', 'org.br', .6, 2, 'br'], ['govbr', 'gov.br', .74, 2, 'br'],
+                   ['turma', 'turma.com.br', .46, 3, 'combr']];
+        var P = {};
+        NOS.forEach(function (n) { P[n[0]] = { x: F.W * n[2], y: L[n[3]], n: n }; });
+        var arestas = {};
+        NOS.forEach(function (n) {
+            if (!n[4]) return;
+            var a = P[n[4]], b = P[n[0]];
+            arestas[n[0]] = arv.append('path').attr('d', 'M' + a.x + ',' + (a.y + 18) + ' C' + a.x + ',' + (a.y + 50) + ' ' + b.x + ',' + (b.y - 50) + ' ' + b.x + ',' + (b.y - 18))
+                .attr('fill', 'none').attr('stroke', N(.25)).attr('stroke-width', 2);
+        });
+        var caixas = {};
+        NOS.forEach(function (n) {
+            var p = P[n[0]], w = n[3] === 3 ? 160 : n[3] === 2 ? 96 : (n[5] ? 84 : 72);
+            if (n[0] === 'raiz') w = 110;
+            var r = caixa(arv, p.x, p.y, w, 36, { stroke: N(.4), rx: 18 });
+            if (n[5]) { bandeira(arv, p.x - w / 2 + 22, p.y, n[5]); txt(arv, { x: p.x + 12, y: p.y + 1, s: 15, w: 800, f: MONO, c: COR.tinta, t: n[1] }); }
+            else txt(arv, { x: p.x, y: p.y + 1, s: n[3] === 3 ? 14 : 15, w: 800, f: MONO, c: COR.tinta, t: n[1] });
+            caixas[n[0]] = r; p.w = w;
+        });
+        var aut = txt(arv, { x: P.turma.x, y: P.turma.y + 32, s: 12.5, w: 800, c: COR.marca, t: 'autoridade de turma.com.br' });
+        /* resolvedor e PC à esquerda */
+        var xR = F.W * .1, yR = F.vy(.5), yPC = F.vy(.12);
+        vm(g, xR, yPC, 'seu PC', 'navegador', N(.45), 140);
+        vm(g, xR, yR, 'resolvedor', 'DNS da rede', COR.marca, 140);
+        g.append('line').attr('x1', xR).attr('x2', xR).attr('y1', yPC + 28).attr('y2', yR - 28).attr('stroke', N(.25)).attr('stroke-width', 2);
+        var q0 = pacote(g, 'www.turma.com.br?', COR.acento), a0 = pacote(g, '203.0.113.10', COR.marca);
+        /* nome lido da direita para a esquerda */
+        var SEG = [['www', -1], ['.', -1], ['turma', 3], ['.', -1], ['com', 2], ['.', -1], ['br', 1], ['.', 0]];
+        var fs = 22, cw = fs * .6, xn = F.W * .62 - 8 * cw, yn = F.vy(.97), segEls = [];
+        txt(g, { x: xn - 14, y: yn, a: 'end', s: 13, w: 700, c: COR.suave, t: 'o nome, lido da direita para a esquerda:' });
+        SEG.forEach(function (s) {
+            var e = txt(g, { x: xn, y: yn, a: 'start', s: fs, w: 800, f: MONO, c: COR.fraco, t: s[0] });
+            segEls.push({ e: e, nivel: s[1] }); xn += s[0].length * cw;
+        });
+        var ETAPA = [['raiz', 'pergunte ao .br'], ['br', 'pergunte ao com.br'], ['combr', 'pergunte a turma.com.br'], ['turma', 'www = 203.0.113.10']];
+        var voos = ETAPA.map(function (e, i) {
+            var p = P[e[0]], x0 = xR + 72, y0 = yR, x1 = p.x - p.w / 2 - 6, y1 = p.y;
+            var cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 40;
+            var path = voo.append('path').attr('d', 'M' + x0 + ',' + y0 + ' Q' + cx + ',' + cy + ' ' + x1 + ',' + y1).attr('fill', 'none').attr('stroke', COR.acento).attr('stroke-width', 2).attr('stroke-dasharray', '6 5');
+            return { p: path, len: path.node().getTotalLength(), q: pacote(g, 'www.turma.com.br?', COR.acento), a: pacote(g, e[1], i === 3 ? COR.marca : COR.tinta), alvo: e[0] };
+        });
+        var cache = chip(g, xR, yR + 58, 170, 'cache: 203.0.113.10', COR.marca, 11.5);
+        return function (ms) {
+            var t = ms / 1000, c = t % 26, sai = fa(c, 25.4, 25.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(q0, c, .6, 2.0, xR + 50, yPC + 40, xR + 50, yR - 40, 0);
+            var nivel = -1;
+            voos.forEach(function (v, i) {
+                var s = 2.6 + i * 4.4, kd = fa(c, s, s + 1.0);
+                v.p.attr('stroke-dasharray', v.len).attr('stroke-dashoffset', v.len * (1 - eO(kd))).attr('opacity', c >= s ? 1 - fa(c, s + 3.4, s + 3.9) : 0);
+                var kq = fa(c, s, s + 1.4), pq = v.p.node().getPointAtLength(v.len * eIO(kq));
+                v.q.attr('opacity', kq > 0 && kq < 1 ? 1 : 0); ir(v.q, pq.x, pq.y);
+                var ka = fa(c, s + 2.0, s + 3.4), pa = v.p.node().getPointAtLength(v.len * (1 - eIO(ka)));
+                v.a.attr('opacity', ka > 0 && ka < 1 ? 1 : 0); ir(v.a, pa.x, pa.y);
+                var on = c >= s + 1.4;
+                caixas[v.alvo].attr('stroke', on ? COR.marca : N(.4)).attr('stroke-width', on ? 3 : 2)
+                    .attr('fill', on && c < s + 3.4 ? N(.08) : COR.fundo);
+                if (arestas[v.alvo]) arestas[v.alvo].attr('stroke', on ? COR.marca : N(.25)).attr('stroke-width', on ? 3.5 : 2);
+                if (on) nivel = i;
+            });
+            aut.attr('opacity', fa(c, 18.6, 19.0));
+            segEls.forEach(function (s) {
+                var aceso = s.nivel >= 0 && s.nivel <= nivel;
+                s.e.attr('fill', s.nivel === nivel ? COR.marca : aceso ? COR.tinta : COR.fraco);
+            });
+            if (c >= 20.0) segEls.forEach(function (s) { s.e.attr('fill', COR.marca); });
+            viaja(a0, c, 20.0, 21.4, xR - 50, yR - 40, xR - 50, yPC + 40, 0);
+            cache.attr('opacity', fa(c, 21.4, 21.8));
+        };
+    }
+
+    /* ==========================================================
+       4. ANATOMIA DE UMA URL
+       Ciclo 14 s, sereno, repouso 10,4 a 13,4 s.
+       ========================================================== */
+    function montarUrl(svg, F) {
+        var g = svg.append('g');
+        var SEG = [['http', '://', 'protocolo', 'como conversar'], ['192.168.0.21', ':', 'host', 'qual máquina'], ['80', '', 'porta', '80 é o padrão'],
+                   ['/turma/index.html', '?', 'caminho', 'qual arquivo'], ['nome=Ana', '#', 'query', 'dados extras'], ['contato', '', 'fragmento', 'não vai ao servidor']];
+        var fs = 22, cw = fs * .6, tot = 0;
+        SEG.forEach(function (s) { tot += (s[0].length + s[1].length) * cw; });
+        var x = F.W / 2 - tot / 2, yU = F.vy(.1), segs = [];
+        SEG.forEach(function (s, i) {
+            var w = s[0].length * cw;
+            var luz = g.append('rect').attr('x', x - 3).attr('y', yU - 20).attr('width', w + 6).attr('height', 40).attr('rx', 8).attr('fill', COR.marca).attr('opacity', 0);
+            txt(g, { x: x, y: yU, a: 'start', s: fs, w: 800, f: MONO, c: COR.tinta, t: s[0] });
+            if (s[1]) txt(g, { x: x + w, y: yU, a: 'start', s: fs, w: 800, f: MONO, c: COR.fraco, t: s[1] });
+            segs.push({ luz: luz, cx: x + w / 2 });
+            x += w + s[1].length * cw;
+        });
+        var cards = SEG.map(function (s, i) {
+            var cx = F.W * (.095 + i * .162), cy = F.vy(.5), cg = g.append('g');
+            cg.append('path').attr('d', 'M' + segs[i].cx + ',' + (yU + 22) + ' C' + segs[i].cx + ',' + (cy - 90) + ' ' + cx + ',' + (cy - 110) + ' ' + cx + ',' + (cy - 30)).attr('fill', 'none').attr('stroke', COR.marca).attr('stroke-width', 1.5).attr('stroke-dasharray', '4 4');
+            caixa(cg, cx, cy, F.W * .15, 60, { stroke: N(.3) });
+            txt(cg, { x: cx, y: cy - 12, s: 15, w: 800, c: COR.marca, t: s[2] });
+            txt(cg, { x: cx, y: cy + 13, s: 12.5, w: 600, c: COR.tinta, t: s[3] });
+            return cg;
+        });
+        var n = nota(g, F.W / 2, F.vy(.96), 'a porta 80 costuma ficar escondida: o navegador já sabe', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            cards.forEach(function (cg, i) {
+                var s = .6 + i * 1.5;
+                cg.attr('opacity', fa(c, s, s + .4));
+                segs[i].luz.attr('opacity', .2 * Math.sin(Math.PI * fa(c, s, s + 1.5)));
+            });
+            n.attr('opacity', fa(c, 9.8, 10.2));
+        };
+    }
+
+    /* ==========================================================
+       5. A REQUISIÇÃO É TEXTO
+       Ciclo 16 s, sereno, repouso 12 a 15,4 s.
+       ========================================================== */
+    function montarPedido(svg, F) {
+        var g = svg.append('g'), w = F.W * .56;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · VM da Ana', [
+            ['$ ', 'nc 192.168.0.21 80', .4],
+            ['', 'GET / HTTP/1.1', 1.6, COR.marca],
+            ['', 'Host: 192.168.0.21', 3.0, COR.marca],
+            ['', '', 4.4],
+            ['', 'HTTP/1.1 200 OK', 6.2, COR.acento],
+            ['', 'Server: nginx', 6.3, COR.acento],
+            ['', 'Content-Type: text/html', 6.4, COR.acento],
+            ['', 'Content-Length: 615', 6.5, COR.acento],
+            ['', '', 6.6],
+            ['', '<!DOCTYPE html>', 6.8],
+            ['', '<title>Welcome to nginx!</title>', 6.9]], 14);
+        var x0 = F.W * .015 + 14, yy = function (i) { return F.vy(0) + 44 + i * 14 * 1.75; };
+        var cw = 14 * .6;
+        function rot(i, c0, c1, t1) { var m = g.append('g'); var xa = x0 + c0 * cw, xb = x0 + c1 * cw; m.append('line').attr('x1', xa).attr('x2', xb).attr('y1', yy(i) + 12).attr('y2', yy(i) + 12).attr('stroke', COR.marca).attr('stroke-width', 2.5); return m; }
+        var sub = [rot(1, 0, 3), rot(1, 4, 5), rot(1, 6, 14)];
+        var X = F.W * .62;
+        var EXP = [['GET', 'método: o que quero fazer'], ['/', 'caminho: qual recurso'], ['HTTP/1.1', 'versão do protocolo'], ['Host:', 'qual site eu quero'], ['linha vazia', 'fim do pedido: agora responda']];
+        var exps = EXP.map(function (e, i) {
+            var eg = g.append('g'), y = F.vy(.06 + i * .13);
+            txt(eg, { x: X, y: y, a: 'start', s: 15, w: 800, f: MONO, c: COR.marca, t: e[0] });
+            txt(eg, { x: X, y: y + 22, a: 'start', s: 13, w: 600, c: COR.tinta, t: e[1] });
+            return eg;
+        });
+        var n = nota(g, F.W * .8, F.vy(.84), 'resposta também é texto: status, cabeçalhos, corpo', { s: 13, c: COR.acento });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            sub.forEach(function (s, i) { s.attr('opacity', fa(c, 2.2 + i * .3, 2.4 + i * .3) * (1 - fa(c, 5.6, 6))); });
+            exps.forEach(function (e, i) { e.attr('opacity', fa(c, [2.2, 2.5, 2.8, 3.6, 4.6][i], [2.6, 2.9, 3.2, 4.0, 5.0][i])); });
+            n.attr('opacity', fa(c, 7.4, 7.8));
+        };
+    }
+
+    /* ==========================================================
+       6. A RESPOSTA: STATUS, CABEÇALHOS E CORPO
+       Ciclo 13 s, sereno, repouso 9 a 12,4 s.
+       ========================================================== */
+    function montarResposta(svg, F) {
+        var g = svg.append('g'), w = F.W * .62;
+        var L = [['$ ', 'curl -i http://192.168.0.21/', .4],
+                 ['', 'HTTP/1.1 200 OK', 1.6, COR.marca],
+                 ['', 'Server: nginx', 1.7], ['', 'Date: Thu, 17 Dec 2026 13:00:00 GMT', 1.75], ['', 'Content-Type: text/html', 1.8],
+                 ['', 'Content-Length: 615', 1.85], ['', 'Last-Modified: Wed, 16 Dec 2026 18:20:00 GMT', 1.9], ['', 'Connection: keep-alive', 1.95],
+                 ['', '', 2.0], ['', '<!DOCTYPE html>', 2.1], ['', '<html>', 2.15], ['', '<head><title>Welcome to nginx!</title></head>', 2.2]];
+        var s = 13, ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal', L, s);
+        var yy = function (i) { return F.vy(0) + 44 + i * s * 1.75; }, X = F.W * .015 + w + 10;
+        var B = [marcaBloco(g, X, yy(1) - 8, yy(1) + 8, 'linha de status', COR.marca),
+                 marcaBloco(g, X, yy(2) - 8, yy(7) + 8, 'cabeçalhos: nome: valor', COR.acento),
+                 marcaBloco(g, X, yy(8) - 8, yy(8) + 8, 'linha vazia', N(.5)),
+                 marcaBloco(g, X, yy(9) - 8, yy(11) + 8, 'corpo: o HTML', COR.marca)];
+        var n = g.append('g');
+        txt(n, { x: X + 16, y: F.vy(.84), a: 'start', s: 13, w: 700, c: COR.tinta, t: 'Content-Length: 615 bytes' });
+        txt(n, { x: X + 16, y: F.vy(.9), a: 'start', s: 13, w: 700, c: COR.tinta, t: 'de corpo depois da linha vazia' });
+        return function (ms) {
+            var t = ms / 1000, c = t % 13, sai = fa(c, 12.4, 12.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            B.forEach(function (b, i) { b.attr('opacity', fa(c, 3.0 + i * 1.2, 3.4 + i * 1.2)); });
+            n.attr('opacity', fa(c, 8.0, 8.4));
+        };
+    }
+
+    /* ==========================================================
+       7. CÓDIGOS DE STATUS
+       Ciclo 16 s, sereno, repouso 13 a 15,4 s.
+       ========================================================== */
+    function montarStatus(svg, F) {
+        var g = svg.append('g');
+        var R = [['GET /index.html', '200 OK', '2xx', 'deu certo', COR.marca],
+                 ['GET /antigo', '301 Moved Permanently', '3xx', 'mudou de lugar: veja o Location', COR.tinta],
+                 ['GET /fotos.html', '404 Not Found', '4xx', 'erro do cliente: não existe', COR.acento],
+                 ['GET /privado/', '403 Forbidden', '4xx', 'erro do cliente: sem permissão', COR.acento],
+                 ['GET /app', '502 Bad Gateway', '5xx', 'erro do servidor: a aplicação caiu', COR.acento]];
+        var passo = (F.vy(.92) - F.vy(.02)) / R.length;
+        var rows = R.map(function (r, i) {
+            var y = F.vy(.02) + passo * (i + .5), rg = g.append('g');
+            var luz = rg.append('rect').attr('x', F.W * .02).attr('y', y - passo / 2 + 4).attr('width', F.W * .96).attr('height', passo - 8).attr('rx', 10).attr('fill', r[4]).attr('opacity', 0);
+            txt(rg, { x: F.W * .04, y: y, a: 'start', s: 20, w: 800, f: MONO, c: r[4] === COR.tinta ? COR.tinta : r[4], t: r[2] });
+            txt(rg, { x: F.W * .12, y: y, a: 'start', s: 14, w: 700, f: MONO, c: COR.suave, t: r[0] });
+            var p = pacote(rg, r[1], r[4] === COR.tinta ? COR.tinta : r[4]); ir(p, F.W * .46, y);
+            txt(rg, { x: F.W * .62, y: y, a: 'start', s: 14, w: 700, c: COR.tinta, t: r[3] });
+            return { g: rg, luz: luz, p: p, y: y };
+        });
+        var n = nota(g, F.W / 2, F.vy(.98), 'o primeiro dígito já diz de quem é o problema', { s: 15 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            rows.forEach(function (r, i) {
+                var s = .6 + i * 2.2;
+                r.g.attr('opacity', fa(c, s, s + .4));
+                var k = eO(fa(c, s + .2, s + 1.0)); ir(r.p, lp(F.W * .36, F.W * .5, k), r.y);
+                r.luz.attr('opacity', .1 * Math.sin(Math.PI * fa(c, s, s + 2.2)));
+            });
+            n.attr('opacity', fa(c, 11.8, 12.2));
+        };
+    }
+
+    /* ==========================================================
+       8. GET BUSCA, POST ENVIA
+       Ciclo 15 s, sereno, repouso 11,4 a 14,4 s.
+       ========================================================== */
+    function montarMetodos(svg, F) {
+        var g = svg.append('g');
+        function lado(x0, metodo, url, req, corpo) {
+            var w = F.W * .465, nv = nav(g, x0, F.vy(0), w, F.vy(.42) - F.vy(0), '');
+            txt(g, { x: nv.x, y: nv.y + 6, a: 'start', s: 13, w: 700, c: COR.tinta, t: 'Nome:' });
+            g.append('rect').attr('x', nv.x + 70).attr('y', nv.y - 6).attr('width', 160).attr('height', 24).attr('rx', 6).attr('fill', 'none').attr('stroke', N(.3));
+            txt(g, { x: nv.x + 78, y: nv.y + 6, a: 'start', s: 13, w: 600, c: COR.tinta, t: 'Ana' });
+            txt(g, { x: nv.x, y: nv.y + 40, a: 'start', s: 13, w: 700, c: COR.tinta, t: 'Mensagem:' });
+            g.append('rect').attr('x', nv.x + 70).attr('y', nv.y + 28).attr('width', 160).attr('height', 24).attr('rx', 6).attr('fill', 'none').attr('stroke', N(.3));
+            txt(g, { x: nv.x + 78, y: nv.y + 40, a: 'start', s: 13, w: 600, c: COR.tinta, t: 'oi' });
+            var bt = g.append('rect').attr('x', nv.x + 70).attr('y', nv.y + 64).attr('width', 80).attr('height', 26).attr('rx', 13).attr('fill', COR.marca);
+            txt(g, { x: nv.x + 110, y: nv.y + 77, s: 12, w: 800, c: COR.fundo, t: 'Enviar' });
+            txt(g, { x: x0 + w - 16, y: nv.y + 10, a: 'end', s: 22, w: 800, f: MONO, c: COR.marca, t: metodo });
+            var ses = terminal(g, x0, F.vy(.5), w, F.vy(.86) - F.vy(.5), 'o que vai pela rede');
+            var L = req.map(function (l, i) { return txt(g, { x: x0 + 14, y: F.vy(.5) + 46 + i * 22, a: 'start', s: 12.5, w: 700, f: MONO, c: l[1], t: l[0] }); });
+            return { url: nv.url, urlTxt: url, bt: bt, L: L };
+        }
+        var A = lado(F.W * .015, 'GET', '192.168.0.21/contato?nome=Ana&msg=oi', [['GET /contato?nome=Ana&msg=oi HTTP/1.1', COR.marca], ['Host: 192.168.0.21', COR.tinta], ['', COR.tinta], ['(sem corpo)', COR.suave]]);
+        var B = lado(F.W * .52, 'POST', '192.168.0.21/contato', [['POST /contato HTTP/1.1', COR.marca], ['Host: 192.168.0.21', COR.tinta], ['Content-Type: application/x-www-form-urlencoded', COR.tinta], ['', COR.tinta], ['nome=Ana&msg=oi', COR.acento]]);
+        var n1 = nota(g, F.W * .25, F.vy(.92), 'GET: dados na URL, ficam no histórico', { s: 14 });
+        var n2 = nota(g, F.W * .75, F.vy(.92), 'POST: dados no corpo da requisição', { s: 14 });
+        var n3 = nota(g, F.W / 2, F.vy(.99), 'quem trata o POST é a aplicação (Python, PHP...), não o NGINX sozinho', { s: 12.5, c: COR.suave, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            [[A, 1.0], [B, 5.4]].forEach(function (o) {
+                var s = o[1], L = o[0];
+                L.bt.attr('opacity', 1 - .5 * Math.sin(Math.PI * fa(c, s, s + .4)));
+                digitar(L.url, L.urlTxt, fa(c, s + .3, s + .9));
+                L.L.forEach(function (l, i) { l.attr('opacity', fa(c, s + .8 + i * .4, s + 1.1 + i * .4)); });
+            });
+            n1.attr('opacity', fa(c, 3.6, 4.0)); n2.attr('opacity', fa(c, 8.6, 9.0)); n3.attr('opacity', fa(c, 9.8, 10.2));
+        };
+    }
+
+    /* ==========================================================
+       9. CONTENT-TYPE DIZ O QUE É
+       Ciclo 14 s, sereno, repouso 10 a 13,4 s.
+       ========================================================== */
+    function montarTipo(svg, F) {
+        var g = svg.append('g');
+        var T = [['text/html', '<h1>Olá, turma</h1>'], ['text/plain', '<h1>Olá, turma</h1>'], ['application/json', '{"turma": "Redes II", "aula": 12}']];
+        var cols = T.map(function (tp, i) {
+            var x0 = F.W * (.015 + i * .33), w = F.W * .31, cg = g.append('g');
+            txt(cg, { x: x0 + w / 2, y: F.vy(.04), s: 13, w: 700, f: MONO, c: COR.suave, t: 'corpo: ' + (i < 2 ? tp[1] : 'JSON') });
+            txt(cg, { x: x0 + w / 2, y: F.vy(.13), s: 15, w: 800, f: MONO, c: COR.marca, t: 'Content-Type: ' + tp[0] });
+            var nv = nav(cg, x0, F.vy(.2), w, F.vy(.82) - F.vy(.2), '192.168.0.21/' + ['pagina', 'pagina', 'api'][i]);
+            var r = cg.append('g');
+            if (i === 0) txt(r, { x: nv.x, y: nv.y + 24, a: 'start', s: 26, w: 800, c: COR.tinta, t: 'Olá, turma' });
+            if (i === 1) txt(r, { x: nv.x, y: nv.y + 12, a: 'start', s: 13, w: 600, f: MONO, c: COR.tinta, t: '<h1>Olá, turma</h1>' });
+            if (i === 2) ['{', '  "turma": "Redes II",', '  "aula": 12', '}'].forEach(function (l, j) { txt(r, { x: nv.x, y: nv.y + 12 + j * 22, a: 'start', s: 13, w: 700, f: MONO, c: j % 3 ? COR.marca : COR.tinta, t: l }); });
+            return { g: cg, r: r };
+        });
+        var EX = ['o navegador desenha', 'o navegador mostra o código', 'dados para o JavaScript (fetch)'];
+        var ex = EX.map(function (e, i) { return nota(g, F.W * (.17 + i * .33), F.vy(.9), e, { s: 14 }); });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            cols.forEach(function (o, i) {
+                var s = .4 + i * 2.6;
+                o.g.attr('opacity', .35 + .65 * fa(c, s, s + .4));
+                o.r.attr('opacity', fa(c, s + .8, s + 1.2));
+                ex[i].attr('opacity', fa(c, s + 1.4, s + 1.8));
+            });
+        };
+    }
+
+    /* ==========================================================
+       10. UMA PÁGINA, VÁRIAS REQUISIÇÕES
+       Ciclo 14 s, sereno, repouso 9,6 a 13,4 s.
+       ========================================================== */
+    function montarVarias(svg, F) {
+        var g = svg.append('g'), w = F.W * .4;
+        var nv = nav(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), '192.168.0.21/');
+        var topo = g.append('rect').attr('x', nv.x).attr('y', nv.y).attr('width', nv.w).attr('height', 44).attr('rx', 6);
+        var logo = g.append('g'); logo.append('circle').attr('cx', nv.x + 26).attr('cy', nv.y + 22).attr('r', 14).attr('fill', COR.fundo);
+        var tit = txt(g, { x: nv.x + 50, y: nv.y + 22, a: 'start', s: 16, w: 800, t: 'Site da turma' });
+        var corpo = [0, 1, 2, 3].map(function (i) { return g.append('rect').attr('x', nv.x).attr('y', nv.y + 64 + i * 24).attr('width', nv.w * [.9, .8, .95, .6][i]).attr('height', 12).attr('rx', 4).attr('fill', N(.25)); });
+        var bot = g.append('rect').attr('x', nv.x).attr('y', nv.y + 170).attr('width', 110).attr('height', 30).attr('rx', 15).attr('fill', COR.marca);
+        var botT = txt(g, { x: nv.x + 55, y: nv.y + 185, s: 12, w: 800, c: COR.fundo, t: 'Clique' });
+        var x0 = F.W * .44, tw = F.W * .545;
+        terminal(g, x0, F.vy(0), tw, F.vy(.74) - F.vy(0), 'F12 · aba Rede');
+        var C = [.02, .38, .5, .72, .88], H = ['nome', 'status', 'tipo', 'tamanho', 'tempo'];
+        H.forEach(function (h, i) { txt(g, { x: x0 + tw * C[i] + (i ? 0 : 8), y: F.vy(0) + 44, a: 'start', s: 12, w: 800, c: COR.suave, t: h }); });
+        var R = [['index.html', '200', 'html', '2,1 kB', '12 ms'], ['estilo.css', '200', 'css', '0,8 kB', '6 ms'], ['app.js', '200', 'script', '1,4 kB', '7 ms'], ['logo.png', '200', 'png', '48 kB', '21 ms'], ['favicon.ico', '404', 'html', '0,2 kB', '3 ms']];
+        var rows = R.map(function (r, i) {
+            var rg = g.append('g'), y = F.vy(0) + 76 + i * 30;
+            r.forEach(function (v, j) { txt(rg, { x: x0 + tw * C[j] + (j ? 0 : 8), y: y, a: 'start', s: 13, w: 700, f: MONO, c: v === '404' ? COR.acento : (j === 0 ? COR.tinta : COR.suave), t: v }); });
+            return rg;
+        });
+        var n = g.append('g');
+        txt(n, { x: x0 + tw / 2, y: F.vy(.84), s: 14, w: 800, c: COR.marca, t: 'o HTML chega primeiro e pede o resto' });
+        txt(n, { x: x0 + tw / 2, y: F.vy(.92), s: 13, w: 600, c: COR.acento, t: 'favicon.ico 404: o navegador pediu um ícone que o site não tem' });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            rows.forEach(function (r, i) { r.attr('opacity', fa(c, .8 + i * 1.2, 1.1 + i * 1.2)); });
+            var html = c >= 1.0, css = c >= 2.2, js = c >= 3.4, png = c >= 4.6;
+            [tit].concat(corpo).forEach(function (e) { e.attr('opacity', html ? 1 : 0); });
+            topo.attr('fill', css ? COR.marca : N(.1)).attr('opacity', html ? 1 : 0);
+            tit.attr('fill', css ? COR.fundo : COR.tinta);
+            bot.attr('opacity', html ? 1 : 0).attr('fill', css ? COR.marca : N(.3));
+            botT.attr('opacity', html ? 1 : 0); bot.attr('stroke', js ? COR.acento : 'none').attr('stroke-width', js ? 3 * (.5 + .5 * Math.sin(t * 3)) : 0);
+            logo.attr('opacity', png ? 1 : 0);
+            n.attr('opacity', fa(c, 7.0, 7.4));
+        };
+    }
+
+    /* ==========================================================
+       11. HTTP NÃO LEMBRA DE VOCÊ
+       Ciclo 16 s, sereno, repouso 12,4 a 15,4 s.
+       ========================================================== */
+    function montarCookie(svg, F) {
+        var g = svg.append('g'), xa = F.W * .2, xb = F.W * .8, y0 = F.vy(.16), y1 = F.vy(.86);
+        vm(g, xa, F.vy(.04), 'navegador', '', N(.45), 220);
+        var jar = txt(g, { x: xa, y: F.vy(.04) + 12, s: 11.5, w: 800, f: MONO, c: COR.marca });
+        vm(g, xb, F.vy(.04), 'servidor', 'NGINX + aplicação', COR.marca, 200);
+        [xa, xb].forEach(function (x) { g.append('line').attr('x1', x).attr('x2', x).attr('y1', y0).attr('y2', y1).attr('stroke', N(.3)).attr('stroke-width', 2).attr('stroke-dasharray', '4 4'); });
+        var M = [['GET /painel', '', xa, xb, .2, COR.tinta], ['302: vá para /login', 'quem é você?', xb, xa, .3, COR.acento],
+                 ['POST /login (Ana, senha)', '', xa, xb, .44, COR.tinta], ['200 + Set-Cookie: sessao=a8f3', '', xb, xa, .54, COR.marca],
+                 ['GET /painel + Cookie: sessao=a8f3', '', xa, xb, .68, COR.marca], ['200: Olá, Ana', '', xb, xa, .78, COR.marca]];
+        var setas = M.map(function (m) {
+            var ya = F.vy(m[4]), yb = ya + F.alturaUtil * .06;
+            var l = g.append('line').attr('x1', m[2]).attr('y1', ya).attr('stroke', m[5]).attr('stroke-width', 2.5);
+            var r = txt(g, { x: (xa + xb) / 2, y: (ya + yb) / 2 - 12, s: 13.5, w: 800, f: MONO, c: m[5], t: m[0] });
+            return { l: l, r: r, x0: m[2], x1: m[3], ya: ya, yb: yb };
+        });
+        var n = nota(g, F.W / 2, F.vy(.96), 'cada requisição é independente: o cookie é o crachá que o navegador mostra toda vez', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            setas.forEach(function (s, i) {
+                var a = .6 + i * 1.6, k = eIO(fa(c, a, a + 1.0));
+                s.l.attr('x2', lp(s.x0, s.x1, k)).attr('y2', lp(s.ya, s.yb, k)).attr('opacity', c >= a ? 1 : 0);
+                s.r.attr('opacity', fa(c, a + .5, a + .9));
+            });
+            jar.text('cookies: ' + (c >= 6.0 ? 'sessao=a8f3' : '(vazio)'));
+            n.attr('opacity', fa(c, 10.6, 11.0));
+        };
+    }
+
+    /* ==========================================================
+       12. CACHE: 304 NOT MODIFIED
+       Ciclo 14 s, sereno, repouso 10 a 13,4 s.
+       ========================================================== */
+    function montarCache(svg, F) {
+        var g = svg.append('g'), xa = F.W * .2, xb = F.W * .8;
+        var Y = [F.vy(.2), F.vy(.62)];
+        txt(g, { x: F.W / 2, y: Y[0] - 56, s: 14, w: 800, c: COR.suave, t: '1ª visita' });
+        txt(g, { x: F.W / 2, y: Y[1] - 56, s: 14, w: 800, c: COR.suave, t: '2ª visita (F5)' });
+        Y.forEach(function (y) {
+            vm(g, xa, y, 'navegador', 'cache local', N(.45), 170); vm(g, xb, y, 'NGINX', '192.168.0.21', COR.marca, 170);
+            g.append('line').attr('x1', xa + 88).attr('x2', xb - 88).attr('y1', y).attr('y2', y).attr('stroke', N(.2)).attr('stroke-width', 2);
+        });
+        var g1 = pacote(g, 'GET /logo.png', COR.tinta), r1 = pacote(g, '200 OK · 48 kB', COR.marca);
+        r1.select('rect').attr('height', 34).attr('y', -17);
+        var g2 = pacote(g, 'GET /logo.png · If-Modified-Since', COR.tinta), r2 = pacote(g, '304 · 0 kB', COR.marca);
+        var guard = chip(g, xa, Y[0] + 56, 150, 'logo.png guardado', COR.marca, 12);
+        var usa = chip(g, xa, Y[1] + 56, 170, 'usa o que guardou', COR.marca, 12);
+        var n = nota(g, F.W / 2, F.vy(.94), '304: "não mudou, use a sua cópia" · resposta sem corpo, página mais rápida', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(g1, c, .6, 1.8, xa + 100, Y[0] - 22, xb - 100, Y[0] - 22, 0);
+            viaja(r1, c, 2.2, 4.0, xb - 100, Y[0] + 22, xa + 100, Y[0] + 22, 0);
+            guard.attr('opacity', fa(c, 4.0, 4.3));
+            viaja(g2, c, 5.0, 6.2, xa + 140, Y[1] - 22, xb - 140, Y[1] - 22, 0);
+            viaja(r2, c, 6.6, 7.2, xb - 100, Y[1] + 22, xa + 100, Y[1] + 22, 0);
+            usa.attr('opacity', fa(c, 7.2, 7.5));
+            n.attr('opacity', fa(c, 8.0, 8.4));
+        };
+    }
+
+    /* ==========================================================
+       13. NGINX NO AR
+       Ciclo 14 s, sereno, repouso 10 a 13,4 s.
+       ========================================================== */
+    function montarNginx(svg, F) {
+        var g = svg.append('g'), w = F.W * .52;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · VM do Beto', [
+            ['$ ', 'sudo apt install nginx', .4],
+            ['', 'Configurando nginx ...', 2.0, COR.suave],
+            ['$ ', 'systemctl status nginx', 2.8],
+            ['', '● nginx.service - A high performance web server', 3.8],
+            ['', '     Active: active (running)', 3.85, COR.marca],
+            ['$ ', 'ls /var/www/html', 5.0],
+            ['', 'index.nginx-debian.html', 5.8, COR.marca],
+            ['$ ', 'ls /etc/nginx/sites-enabled', 6.6],
+            ['', 'default', 7.4, COR.marca]], 13);
+        var nv = nav(g, F.W * .55, F.vy(0), F.W * .435, F.vy(.58) - F.vy(0), '');
+        var pg = g.append('g');
+        txt(pg, { x: nv.x, y: nv.y + 20, a: 'start', s: 22, w: 800, c: COR.tinta, t: 'Welcome to nginx!' });
+        ['If you see this page, the nginx web server', 'is successfully installed and working.'].forEach(function (l, i) { txt(pg, { x: nv.x, y: nv.y + 56 + i * 20, a: 'start', s: 12, w: 500, c: COR.suave, t: l }); });
+        var EXP = [['/var/www/html', 'onde ficam os arquivos do site'], ['/etc/nginx/sites-available', 'a configuração de cada site'], ['/etc/nginx/sites-enabled', 'os sites ligados (atalhos)']];
+        var ex = EXP.map(function (e, i) {
+            var eg = g.append('g'), y = F.vy(.68 + i * .11);
+            txt(eg, { x: F.W * .56, y: y, a: 'start', s: 13, w: 800, f: MONO, c: COR.marca, t: e[0] });
+            txt(eg, { x: F.W * .56, y: y + 18, a: 'start', s: 12.5, w: 600, c: COR.tinta, t: e[1] });
+            return eg;
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 14, sai = fa(c, 13.4, 13.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            digitar(nv.url, 'http://192.168.0.21', fa(c, 4.2, 4.8)); pg.attr('opacity', fa(c, 5.0, 5.4));
+            ex.forEach(function (e, i) { e.attr('opacity', fa(c, 6.0 + i * .8, 6.4 + i * .8)); });
+        };
+    }
+
+    /* ==========================================================
+       14. PUBLICAR O SEU SITE
+       Ciclo 15 s, sereno, repouso 11,6 a 14,4 s.
+       ========================================================== */
+    function montarPublicar(svg, F) {
+        var g = svg.append('g'), w = F.W * .48, eh = F.vy(.5) - F.vy(0);
+        var tit = editor(g, F.W * .015, F.vy(0), w, eh, 'index.html · ~/site');
+        var HT = ['<!DOCTYPE html>', '<html lang="pt-BR">', '<head><link rel="stylesheet" href="estilo.css"></head>', '<body><h1>Site da turma</h1>', '<p>Feito pela Ana</p></body></html>'];
+        var lin = HT.map(function (s, i) { return txt(g, { x: F.W * .03, y: F.vy(0) + 58 + i * 22, a: 'start', s: 11.5, w: 700, f: MONO, c: COR.tinta }); });
+        var ses = sessao(g, F.W * .015, F.vy(.56), w, F.vy(1) - F.vy(.56), 'terminal · VM do Beto', [
+            ['$ ', 'cd ~/site', 4.6],
+            ['$ ', 'sudo cp index.html estilo.css /var/www/html/', 5.4],
+            ['$ ', 'ls /var/www/html', 7.4],
+            ['', 'estilo.css  index.html  index.nginx-debian.html', 8.0, COR.marca]], 12);
+        var nv = nav(g, F.W * .52, F.vy(0), F.W * .465, F.vy(.7) - F.vy(0), 'http://192.168.0.21');
+        var velha = g.append('g');
+        txt(velha, { x: nv.x, y: nv.y + 20, a: 'start', s: 20, w: 800, c: COR.tinta, t: 'Welcome to nginx!' });
+        var nova = g.append('g');
+        nova.append('rect').attr('x', nv.x).attr('y', nv.y).attr('width', nv.w).attr('height', 56).attr('rx', 8).attr('fill', COR.marca);
+        txt(nova, { x: nv.x + 16, y: nv.y + 28, a: 'start', s: 22, w: 800, c: COR.fundo, t: 'Site da turma' });
+        txt(nova, { x: nv.x + 4, y: nv.y + 84, a: 'start', s: 14, w: 600, c: COR.tinta, t: 'Feito pela Ana' });
+        var f5 = chip(g, F.W * .75, F.vy(.78), 80, 'F5', COR.marca, 14);
+        var n = nota(g, F.W * .75, F.vy(.9), 'index.html vem antes de index.nginx-debian.html', { s: 12.5, c: COR.suave, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            HT.forEach(function (s, i) { digitar(lin[i], s, fa(c, .3 + i * .7, .9 + i * .7)); });
+            tit.text((c < 4.0 ? '• ' : '') + 'index.html · ~/site');
+            ses(c);
+            var on = c >= 9.2;
+            velha.attr('opacity', on ? 0 : 1); nova.attr('opacity', on ? fa(c, 9.2, 9.6) : 0);
+            f5.attr('opacity', fa(c, 8.6, 8.9) * (1 - fa(c, 9.4, 9.8)));
+            n.attr('opacity', fa(c, 10.2, 10.6));
+        };
+    }
+
+    /* ==========================================================
+       15. UM SITE POR NOME
+       Ciclo 16 s, sereno, repouso 12,6 a 15,4 s.
+       ========================================================== */
+    function montarServer(svg, F) {
+        var g = svg.append('g'), w = F.W * .4, eh = F.vy(.62) - F.vy(0);
+        var tit = editor(g, F.W * .015, F.vy(0), w, eh, 'turma.conf · ~/site');
+        var CF = ['server {', '    listen 80;', '    server_name turma.local;', '    root /var/www/turma;', '    index index.html;', '}'];
+        var lin = CF.map(function (s, i) { return txt(g, { x: F.W * .03, y: F.vy(0) + 60 + i * 26, a: 'start', s: 14, w: 700, f: MONO, c: i === 2 ? COR.marca : COR.tinta }).style('white-space', 'pre'); });
+        var ses = sessao(g, F.W * .43, F.vy(0), F.W * .555, F.vy(1) - F.vy(0), 'terminal · VM do Beto', [
+            ['$ ', 'sudo mkdir /var/www/turma', 3.6],
+            ['$ ', 'sudo cp index.html estilo.css /var/www/turma/', 4.4],
+            ['$ ', 'sudo cp turma.conf /etc/nginx/sites-available/', 5.6],
+            ['$ ', 'sudo ln -s /etc/nginx/sites-available/turma.conf \\', 6.8],
+            ['', '           /etc/nginx/sites-enabled/', 7.9],
+            ['$ ', 'sudo nginx -t', 8.6],
+            ['', 'nginx: the configuration file /etc/nginx/nginx.conf syntax is ok', 9.4, COR.suave],
+            ['', 'nginx: configuration file /etc/nginx/nginx.conf test is successful', 9.45, COR.marca],
+            ['$ ', 'sudo systemctl reload nginx', 10.2]], 11.5);
+        var EXP = [['server_name', 'o nome que este site atende'], ['root', 'a pasta dos arquivos'], ['nginx -t', 'testa antes de aplicar'], ['reload', 'aplica sem derrubar ninguém']];
+        var ex = EXP.map(function (e, i) {
+            var eg = g.append('g'), y = F.vy(.7 + i * .08);
+            txt(eg, { x: F.W * .03, y: y, a: 'start', s: 13, w: 800, f: MONO, c: COR.marca, t: e[0] });
+            txt(eg, { x: F.W * .16, y: y, a: 'start', s: 12.5, w: 600, c: COR.tinta, t: e[1] });
+            return eg;
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            CF.forEach(function (s, i) { digitar(lin[i], s, fa(c, .3 + i * .5, .7 + i * .5)); });
+            tit.text((c < 3.4 ? '• ' : '') + 'turma.conf · ~/site');
+            ses(c);
+            ex.forEach(function (e, i) { e.attr('opacity', fa(c, 11 + i * .4, 11.4 + i * .4)); });
+        };
+    }
+
+    /* ==========================================================
+       16. O CABEÇALHO Host ESCOLHE O SITE
+       /etc/hosts resolve turma.local; o mesmo IP atende dois
+       sites e o Host decide qual.
+       Ciclo 16 s, sereno, repouso 12,4 a 15,4 s.
+       ========================================================== */
+    function montarHost(svg, F) {
+        var g = svg.append('g'), w = F.W * .97;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(.3) - F.vy(0), 'terminal · VM da Ana', [
+            ['$ ', 'echo "192.168.0.21  turma.local" | sudo tee -a /etc/hosts', .4],
+            ['$ ', 'getent hosts turma.local', 3.0],
+            ['', '192.168.0.21    turma.local', 4.0, COR.marca]], 13);
+        var yA = F.vy(.6), xa = F.W * .12, xs = F.W * .52;
+        vm(g, xa, yA, 'navegador', 'da Ana', N(.45), 150);
+        g.append('rect').attr('x', xs - 80).attr('y', F.vy(.38)).attr('width', F.W * .5).attr('height', F.vy(.84) - F.vy(.38)).attr('rx', 16).attr('fill', N(.04)).attr('stroke', COR.marca).attr('stroke-width', 2);
+        txt(g, { x: xs - 64, y: F.vy(.38) + 18, a: 'start', s: 12.5, w: 800, c: COR.marca, t: 'NGINX · 192.168.0.21:80' });
+        var S1 = chip(g, F.W * .8, F.vy(.5), 230, 'default → /var/www/html', COR.tinta, 12);
+        var S2 = chip(g, F.W * .8, F.vy(.72), 230, 'turma.local → /var/www/turma', COR.marca, 12);
+        var r1 = pacote(g, 'Host: 192.168.0.21', COR.tinta), r2 = pacote(g, 'Host: turma.local', COR.marca);
+        var u = txt(g, { x: xa, y: yA - 48, s: 13, w: 800, f: MONO, c: COR.tinta });
+        var n = nota(g, F.W / 2, F.vy(.95), 'mesmo IP, mesma porta: o Host da requisição escolhe o site · o hosts é um DNS só seu', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            u.text(c >= 8.6 ? 'http://turma.local' : c >= 5.2 ? 'http://192.168.0.21' : '');
+            viaja(r1, c, 5.6, 7.0, xa + 80, yA, F.W * .8 - 130, F.vy(.5), 0);
+            viaja(r2, c, 9.0, 10.4, xa + 80, yA, F.W * .8 - 130, F.vy(.72), 0);
+            S1.select('rect').attr('stroke-width', 2 + 2 * Math.sin(Math.PI * fa(c, 7.0, 8.2)));
+            S2.select('rect').attr('stroke-width', 2 + 2 * Math.sin(Math.PI * fa(c, 10.4, 11.6)));
+            n.attr('opacity', fa(c, 11.6, 12.0));
+        };
+    }
+
+    /* ==========================================================
+       17. OS DIÁRIOS DO NGINX
+       Ciclo 15 s, sereno, repouso 10,8 a 14,4 s.
+       ========================================================== */
+    function montarLogs(svg, F) {
+        var g = svg.append('g');
+        var ses = sessao(g, F.W * .015, F.vy(0), F.W * .97, F.vy(.56) - F.vy(0), 'terminal · VM do Beto', [
+            ['$ ', 'sudo tail -f /var/log/nginx/access.log', .4],
+            ['', '192.168.0.10 - - [17/Dec/2026:13:02:11 -0300] "GET / HTTP/1.1" 200 412 "-" "Mozilla/5.0 ..."', 1.8],
+            ['', '192.168.0.10 - - [17/Dec/2026:13:02:11 -0300] "GET /estilo.css HTTP/1.1" 200 230 "-" "Mozilla/5.0 ..."', 2.3],
+            ['', '192.168.0.22 - - [17/Dec/2026:13:04:40 -0300] "GET /fotos.html HTTP/1.1" 404 162 "-" "curl/8.x"', 3.4, COR.acento],
+            ['$ ', 'sudo tail -1 /var/log/nginx/error.log', 5.2],
+            ['', '... open() "/var/www/turma/fotos.html" failed (2: No such file or directory) ...', 6.6, COR.acento]], 11.5);
+        var EXP = [['192.168.0.10', 'quem pediu'], ['[17/Dec/2026...]', 'quando'], ['"GET / HTTP/1.1"', 'a linha da requisição'], ['200 412', 'status e bytes'], ['error.log', 'o porquê do erro']];
+        var chips = EXP.map(function (e, i) {
+            var x = F.W * (.11 + i * .195), cg = g.append('g').attr('transform', 'translate(' + x + ',' + F.vy(.72) + ')');
+            cg.append('rect').attr('x', -F.W * .09).attr('y', -26).attr('width', F.W * .18).attr('height', 52).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', i === 4 ? COR.acento : COR.marca).attr('stroke-width', 2);
+            txt(cg, { y: -9, s: 12, w: 800, f: MONO, c: i === 4 ? COR.acento : COR.marca, t: e[0] });
+            txt(cg, { y: 12, s: 12, w: 600, c: COR.tinta, t: e[1] });
+            return cg;
+        });
+        var n = nota(g, F.W / 2, F.vy(.92), 'deu 404 ou 403? o access.log mostra o pedido, o error.log mostra o motivo', { s: 14.5 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            chips.forEach(function (ch, i) { ch.attr('opacity', fa(c, 7.4 + i * .5, 7.8 + i * .5)); });
+            n.attr('opacity', fa(c, 10.2, 10.6));
+        };
+    }
+
+    /* ==========================================================
+       18. HTTPS: O MESMO HTTP, CIFRADO
+       Ciclo 15 s, sereno, repouso 11 a 14,4 s.
+       ========================================================== */
+    function montarHttps(svg, F) {
+        var g = svg.append('g'), xa = F.W * .12, xb = F.W * .88;
+        function linha(y, porta, cor, rot) {
+            vm(g, xa, y, 'navegador', rot, N(.45)); vm(g, xb, y, 'NGINX', porta, cor);
+            g.append('line').attr('x1', xa + 76).attr('x2', xb - 76).attr('y1', y).attr('y2', y).attr('stroke', N(.25)).attr('stroke-width', 3);
+            var cy = y + F.alturaUtil * .16;
+            g.append('rect').attr('x', F.W * .27).attr('y', cy - 24).attr('width', F.W * .46).attr('height', 48).attr('rx', 10).attr('fill', N(.05)).attr('stroke', N(.3));
+            txt(g, { x: F.W * .27 + 10, y: cy - 12, a: 'start', s: 11, w: 700, c: COR.fraco, t: 'quem espia a rede vê' });
+            return cy;
+        }
+        var yH = F.vy(.08), yS = F.vy(.5);
+        var cH = linha(yH, ':80', COR.acento, 'http://'), cS = linha(yS, ':443', COR.marca, 'https://');
+        var lH = txt(g, { x: F.W / 2, y: cH + 8, s: 14, w: 800, f: MONO, c: COR.acento });
+        var lS = txt(g, { x: F.W / 2, y: cS + 8, s: 14, w: 800, f: MONO, c: COR.marca });
+        var pH = pacote(g, 'POST /login senha=123', COR.acento);
+        var env = g.append('g');
+        env.append('rect').attr('x', -110).attr('y', -18).attr('width', 220).attr('height', 36).attr('rx', 8).attr('fill', COR.marca);
+        var cad = env.append('g').attr('transform', 'translate(-90,2)');
+        cad.append('path').attr('d', 'M-5,-3 v-4 a5,5 0 0 1 10,0 v4').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2);
+        cad.append('rect').attr('x', -7).attr('y', -3).attr('width', 14).attr('height', 11).attr('rx', 2).attr('fill', COR.fundo);
+        txt(env, { x: 10, y: 1, s: 12, w: 800, f: MONO, c: COR.fundo, t: 'TLS: %Lr0!e#k9$xQ' });
+        var cert = chip(g, F.W * .2, yS + 120, 230, 'certificado de turma.local ✓', COR.marca, 12);
+        var n = nota(g, F.W / 2, F.vy(.96), 'HTTPS = HTTP dentro do TLS · o certificado prova que o site é quem diz ser', { s: 14.5 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 15, sai = fa(c, 14.4, 14.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(pH, c, .8, 3.0, xa + 120, yH, xb - 120, yH, 0);
+            lH.text(c >= 2.0 ? 'POST /login ... senha=123' : '');
+            cert.attr('opacity', fa(c, 4.4, 4.8));
+            var k = fa(c, 5.6, 7.8); env.attr('opacity', k > 0 && k < 1 ? 1 : 0); ir(env, lp(xa + 130, xb - 130, eIO(k)), yS);
+            lS.text(c >= 6.8 ? 'turma.local  ·  %Lr0!e#k9$xQa7&Zp2…' : '');
+            n.attr('opacity', fa(c, 9.4, 9.8));
+        };
+    }
+
+    /* ==========================================================
+       19. ENCERRAMENTO
+       ========================================================== */
+    function montarFim(svg, F) {
+        var fundo = montarCapa(svg, F);
+        var IT = ['publicar o site', 'F12 · Rede', 'provocar 404', 'achar no log', 'turma.local', 'site do colega'], passo = F.W * .9 / IT.length, yc = F.H * .7;
+        var chips = IT.map(function (n, i) {
+            var c = svg.append('g').attr('transform', 'translate(' + (F.W * .05 + passo * (i + .5)) + ',' + yc + ')');
+            var fd = c.append('rect').attr('x', -passo / 2 + 5).attr('y', -18).attr('width', passo - 10).attr('height', 36).attr('rx', 18).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 1.5);
+            var ok = c.append('circle').attr('cx', -passo / 2 + 22).attr('r', 9).attr('fill', COR.marca);
+            var tq = c.append('path').attr('d', 'M' + (-passo / 2 + 17.5) + ',0 l3.5,3.5 l6,-7').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2.2);
+            txt(c, { x: 12, s: 12.5, w: 800, c: COR.tinta, t: n });
+            return { g: c, fd: fd, ok: ok, tq: tq };
+        });
+        return function (ms) {
+            fundo(ms);
+            var t = ms / 1000, d = t % 12;
+            chips.forEach(function (o, i) {
+                var on = fa(d, 1.2 + i * 1.2, 1.6 + i * 1.2) * (1 - fa(d, 11.2, 11.8));
+                o.g.attr('opacity', fa(t, .4 + i * .12, 1 + i * .12));
+                o.ok.attr('opacity', on); o.tq.attr('opacity', on);
+                o.fd.attr('stroke', on > .5 ? COR.marca : N(.3));
+            });
+        };
+    }
+
+    /* seta reta que se desenha de (x0,y0) a (x1,y1) */
+    function flecha(g, x0, y0, x1, y1, cor) {
+        var l = g.append('line').attr('x1', x0).attr('y1', y0).attr('stroke', cor).attr('stroke-width', 3);
+        var cab = g.append('path').attr('fill', cor);
+        var ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
+        return function (k) {
+            var x = lp(x0, x1, k), y = lp(y0, y1, k);
+            l.attr('x2', x).attr('y2', y).attr('opacity', k > 0 ? 1 : 0);
+            cab.attr('d', 'M0,0 l-11,-6 v12 z').attr('transform', 'translate(' + x + ',' + y + ') rotate(' + ang + ')').attr('opacity', k > 0 ? 1 : 0);
+        };
+    }
+
+    /* ==========================================================
+       19. QUEM GARANTE O BANCO (cadeia de confiança)
+       Ciclo 24 s, sereno, repouso 15,4 a 23,4 s.
+       ========================================================== */
+    var BANCO = 'www.banco-ficticio.com.br';
+    function cartaoCert(g, x, y, w, titulo, sub, cor) {
+        var cg = g.append('g');
+        cg.append('rect').attr('x', x - w / 2).attr('y', y - 30).attr('width', w).attr('height', 60).attr('rx', 8).attr('fill', COR.fundo).attr('stroke', cor).attr('stroke-width', 2.5);
+        cg.append('rect').attr('x', x - w / 2).attr('y', y - 30).attr('width', 10).attr('height', 60).attr('rx', 4).attr('fill', cor);
+        txt(cg, { x: x + 5, y: y - 9, s: 13, w: 800, c: cor, t: titulo });
+        txt(cg, { x: x + 5, y: y + 12, s: 11, w: 700, f: MONO, c: COR.tinta, t: sub });
+        return cg;
+    }
+    function montarCadeia(svg, F) {
+        var g = svg.append('g'), xn = F.W * .13, xb = F.W * .87, yv = F.vy(.36), xc = F.W * .5, wc = F.W * .3;
+        vm(g, xn, yv, 'navegador', 'Firefox', N(.45), 140);
+        vm(g, xb, yv, 'servidor do banco', BANCO, COR.marca, 210);
+        var Y = [F.vy(.08), F.vy(.38), F.vy(.68)];
+        var C = [cartaoCert(g, xc, Y[0], wc, 'AC Raiz', 'emite: ela mesma', COR.marca),
+                 cartaoCert(g, xc, Y[1], wc, 'AC Intermediária', 'emitida pela AC Raiz', COR.marca),
+                 cartaoCert(g, xc, Y[2], wc, 'certificado do site', BANCO, COR.tinta)];
+        var xs = xc + wc / 2 + 24, A = [flecha(g, xs, Y[0] + 30, xs, Y[1] - 30, COR.marca), flecha(g, xs, Y[1] + 30, xs, Y[2] - 30, COR.marca)];
+        var AL = [txt(g, { x: xs + 10, y: (Y[0] + Y[1]) / 2, a: 'start', s: 12, w: 800, c: COR.marca, t: 'assinou ✓' }),
+                  txt(g, { x: xs + 10, y: (Y[1] + Y[2]) / 2, a: 'start', s: 12, w: 800, c: COR.marca, t: 'assinou ✓' })];
+        var rx = F.W * .13, ry = F.vy(.74);
+        var rep = g.append('g');
+        caixa(rep, rx, ry, F.W * .23, 104, { stroke: N(.4) });
+        txt(rep, { x: rx, y: ry - 36, s: 12, w: 800, c: COR.tinta, t: 'raízes que já vêm no sistema' });
+        ['AC Raiz', 'ISRG Root X1', '+ cerca de 150 raízes'].forEach(function (r, i) { txt(rep, { x: rx, y: ry - 10 + i * 20, s: 11.5, w: 700, f: MONO, c: i ? COR.suave : COR.marca, t: r }); });
+        var liga = g.append('path').attr('d', 'M' + (rx + F.W * .115) + ',' + (ry - 10) + ' C' + (F.W * .3) + ',' + (ry - 10) + ' ' + (F.W * .28) + ',' + Y[0] + ' ' + (xc - wc / 2) + ',' + Y[0])
+            .attr('fill', 'none').attr('stroke', COR.marca).attr('stroke-width', 2).attr('stroke-dasharray', '5 5');
+        var pk = pacote(g, 'certificado + intermediária', COR.marca);
+        var cad = g.append('g');
+        caixa(cad, xn, yv + 62, 150, 30, { stroke: COR.marca });
+        txt(cad, { x: xn, y: yv + 62, s: 12, w: 800, c: COR.marca, t: 'conexão segura ✓' });
+        var n = nota(g, F.W / 2, F.vy(.96), 'o navegador não conhece o banco: confia na raiz que garantiu o banco', { s: 14 });
+        var cx = F.W * .87, n2 = nota(g, cx, F.vy(.56), 'quem assina confere', { s: 12.5, c: COR.tinta, w: 700 });
+        var n3 = nota(g, cx, F.vy(.62), 'que o domínio é do banco', { s: 12.5, c: COR.tinta, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 24, sai = fa(c, 23.4, 23.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(pk, c, .8, 3.0, xb - 110, yv - 40, xn + 75, yv - 40, 14);
+            C[2].attr('opacity', fa(c, 3.2, 3.6)); C[1].attr('opacity', fa(c, 3.6, 4.0));
+            n2.attr('opacity', fa(c, 4.2, 4.6)); n3.attr('opacity', fa(c, 4.4, 4.8));
+            A[1](eIO(fa(c, 5.4, 6.8))); AL[1].attr('opacity', fa(c, 6.8, 7.2));
+            rep.attr('opacity', fa(c, .4, .8));
+            var kl = fa(c, 8.0, 9.4), Ll = liga.node().getTotalLength();
+            liga.attr('stroke-dasharray', kl < 1 ? Ll + ' ' + Ll : '5 5').attr('stroke-dashoffset', kl < 1 ? Ll * (1 - kl) : 0).attr('opacity', kl > 0 ? 1 : 0);
+            C[0].attr('opacity', fa(c, 9.4, 9.8));
+            A[0](eIO(fa(c, 10.6, 12.0))); AL[0].attr('opacity', fa(c, 12.0, 12.4));
+            cad.attr('opacity', fa(c, 13.2, 13.6));
+            n.attr('opacity', fa(c, 14.2, 14.6));
+        };
+    }
+
+    /* ==========================================================
+       20. O QUE O NAVEGADOR CONFERE
+       Ciclo 24 s, sereno, repouso 17 a 23,4 s.
+       ========================================================== */
+    function montarConfere(svg, F) {
+        var g = svg.append('g');
+        var R = [['a cadeia chega numa raiz confiável', 'assinaturas conferidas até o sistema', 'SEC_ERROR_UNKNOWN_ISSUER', 'certificado autoassinado'],
+                 ['o nome bate com o endereço', BANCO + ' no certificado', 'SSL_ERROR_BAD_CERT_DOMAIN', 'certificado de outro site'],
+                 ['está dentro da validade', 'datas de início e fim', 'SEC_ERROR_EXPIRED_CERTIFICATE', 'esqueceram de renovar'],
+                 ['não foi revogado', 'a AC avisa se a chave vazou', 'SEC_ERROR_REVOKED_CERTIFICATE', 'a AC cancelou o certificado']];
+        var x1 = F.W * .03, x2 = F.W * .5, x3 = F.W * .6;
+        txt(g, { x: x1, y: F.vy(.03), a: 'start', s: 12, w: 800, c: COR.suave, t: 'o navegador confere' });
+        txt(g, { x: x2, y: F.vy(.03), s: 12, w: 800, c: COR.suave, t: 'banco' });
+        txt(g, { x: x3, y: F.vy(.03), a: 'start', s: 12, w: 800, c: COR.suave, t: 'quando falha, o Firefox para e mostra' });
+        var L = R.map(function (r, i) {
+            var y = F.vy(.16 + i * .17), a = g.append('g'), ok = g.append('g'), er = g.append('g');
+            a.append('line').attr('x1', x1).attr('x2', F.W * .97).attr('y1', y + 32).attr('y2', y + 32).attr('stroke', N(.15));
+            txt(a, { x: x1, y: y - 8, a: 'start', s: 14, w: 800, c: COR.tinta, t: (i + 1) + '. ' + r[0] });
+            txt(a, { x: x1 + 18, y: y + 13, a: 'start', s: 11.5, w: 600, c: COR.suave, t: r[1] });
+            ok.append('circle').attr('cx', x2).attr('cy', y).attr('r', 13).attr('fill', COR.marca);
+            ok.append('path').attr('d', 'M' + (x2 - 6) + ',' + y + ' l4,4.5 l8,-9').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2.6);
+            txt(er, { x: x3, y: y - 8, a: 'start', s: 11.5, w: 800, f: MONO, c: COR.acento, t: r[2] });
+            txt(er, { x: x3, y: y + 13, a: 'start', s: 11.5, w: 600, c: COR.tinta, t: r[3] });
+            return { a: a, ok: ok, er: er };
+        });
+        var fim = g.append('g');
+        caixa(fim, F.W / 2, F.vy(.86), F.W * .94, 40, { stroke: COR.marca });
+        txt(fim, { x: F.W / 2, y: F.vy(.86), s: 13, w: 800, c: COR.marca, t: 'tudo certo: navegador e banco combinam uma chave da sessão e o resto da conversa vai cifrado' });
+        var n = nota(g, F.W / 2, F.vy(.97), 'cadeado não quer dizer site honesto: o golpista também tira certificado para o domínio dele. Confira o endereço!', { s: 12.5, c: COR.acento });
+        return function (ms) {
+            var t = ms / 1000, c = t % 24, sai = fa(c, 23.4, 23.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            L.forEach(function (l, i) {
+                l.a.attr('opacity', fa(c, .6 + i * 1.4, 1.0 + i * 1.4));
+                l.ok.attr('opacity', fa(c, 1.2 + i * 1.4, 1.5 + i * 1.4));
+                l.er.attr('opacity', fa(c, 8.4 + i * 1.4, 8.8 + i * 1.4));
+            });
+            fim.attr('opacity', fa(c, 6.6, 7.0));
+            n.attr('opacity', fa(c, 14.6, 15.0));
+        };
+    }
+
+    function ligar() {
+        cena('stage-capa', montarCapa);
+        cena('stage-enter', montarEnter);
+        cena('stage-dns', montarDns);
+        cena('stage-url', montarUrl);
+        cena('stage-pedido', montarPedido);
+        cena('stage-resposta', montarResposta);
+        cena('stage-status', montarStatus);
+        cena('stage-metodos', montarMetodos);
+        cena('stage-tipo', montarTipo);
+        cena('stage-varias', montarVarias);
+        cena('stage-cookie', montarCookie);
+        cena('stage-cache', montarCache);
+        cena('stage-nginx', montarNginx);
+        cena('stage-publicar', montarPublicar);
+        cena('stage-server', montarServer);
+        cena('stage-host', montarHost);
+        cena('stage-logs', montarLogs);
+        cena('stage-https', montarHttps);
+        cena('stage-cadeia', montarCadeia);
+        cena('stage-confere', montarConfere);
+        cena('stage-fim', montarFim);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+    else ligar();
+})();
+</script>
+
+
+<script>
+/* ==============================================================
+   Navegação slide a slide: setas, PageUp/Down e espaço.
+
+   As guardas importam: durante a EDIÇÃO (tecla E) e a PINTURA
+   (tecla P) o teclado pertence a esses modos. Sem isso, arrastar
+   um elemento com a seta trocaria de slide no meio da edição.
+   ============================================================== */
+(function () {
+    'use strict';
+    var secs = Array.prototype.slice.call(document.querySelectorAll('body > section'));
+    function atual() {
+        var meio = window.innerHeight / 2, achado = 0;
+        secs.forEach(function (s, i) {
+            var r = s.getBoundingClientRect();
+            if (r.top <= meio && r.bottom > meio) achado = i;
+        });
+        return achado;
+    }
+    function ir(d) {
+        var de = atual(), i = Math.max(0, Math.min(secs.length - 1, de + d));
+        if (i === de) return;
+        secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (document.body.classList.contains('me-on') || document.body.classList.contains('md-on')) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Spacebar'].indexOf(e.key) !== -1) { e.preventDefault(); ir(1); }
+        else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) !== -1) { e.preventDefault(); ir(-1); }
+    });
+
+    /* ---------- desenho (tecla P) pertence AO SLIDE ----------
+       O mira-draw pinta num <canvas> único, fixo sobre a janela: sem
+       isto, o traço feito num slide fica pairando sobre todos os outros,
+       como se você tivesse riscado a tela e não o slide.
+
+       Aqui os traços são guardados por slide e trocados junto com ele:
+       sai do slide, o desenho sai; volta, o desenho volta. Usa a API
+       pública `getShapes`/`setShapes` do mira-draw, sem tocar no módulo.
+
+       No palco do mira-remote o desenho é da shell (modelo global
+       sincronizado com o celular), então lá isto não se mete. */
+    var porSlide = {}, ultimo = -1;
+    function trocarDesenho() {
+        if (window.__MIRA_REMOTE_STAGE__) return;
+        var md = window.miraDraw;
+        if (!md || !md.getShapes || !md.setShapes) return;   // deck sem a caneta
+        var i = atual();
+        if (i === ultimo) return;
+        if (ultimo >= 0) porSlide[ultimo] = md.getShapes();  // guarda o que estava
+        ultimo = i;
+        md.setShapes(porSlide[i] || []);
+    }
+    window.addEventListener('load', function () { ultimo = atual(); });
+    window.addEventListener('scroll', trocarDesenho, { passive: true });
+})();
+</script>
+
+<script defer src="mira/mira-edit.js"></script>
+<script defer src="mira/mira-edit-free.js"></script>
+<script defer src="mira/mira-draw.js"></script>
+</body>
+</html>

@@ -1,0 +1,837 @@
+{
+  "metadata": {
+    "title": "Redes de Computadores II",
+    "campus": "Cachoeiro de Itapemirim",
+    "degree": "Técnico em Informática para Internet Integrado ao Ensino Médio",
+    "instructor": "Rafael Silva Guimarães",
+    "className": "3º ano",
+    "year": 2027,
+    "execution": "Ano letivo de 2027",
+    "attendance": "Terça - 10:40 – 12:20",
+    "hours": 108,
+    "theory": 36,
+    "practice": 72,
+    "workloadStatus": "Proposta de distribuição baseada no total e no quadro de conteúdos do modelo; confirmação docente pendente.",
+    "template": ".local/planos/computer-networks-ii/plano_de_ensino-original.xlsx",
+    "syllabus": "Política de segurança.Instalação, configuração e manutenção de Sistemas Operacionais de Redes. Linux/Windows. Compartilhamento de Pastas e Impressoras. Administração de Usuário e Grupos. Gerência de Domínios. Servidor SSH;Servidor FTP;Servidor DHCP;Servidor DNS;Servidor de E-mail;Proxy/Firewall.",
+    "bibliography": "Dominando Linux – A Bíblia, DANESH, A. , S P, Makron, 2000\nLinux – Redes e Servidores, MORIMOTO, Carlos E., 2a., 2006\n\n\n",
+    "codeRepository": "https://github.com/rafaelsilvag/redes-de-computadores-II",
+    "generalObjective": "Planejar, configurar e diagnosticar redes e serviços, articulando endereçamento e roteamento IPv4, comunicação cliente-servidor, administração Linux, containers e segurança na construção de um projeto lógico de rede.",
+    "specificObjectives": [
+      "Configurar endereços, gateways e rotas estáticas nas topologias freeRtr topo1 a topo4.",
+      "Explicar portas, UDP e TCP e desenvolver aplicações cliente-servidor com sockets em Python.",
+      "Administrar uma VM Ubuntu Server e utilizar SSH para acesso e transferência de arquivos.",
+      "Configurar e testar HTTP/NGINX, DNS, DHCP e NTP em ambiente de laboratório.",
+      "Empacotar e integrar serviços com Docker e Docker Compose, com redes e persistência.",
+      "Aplicar controles de acesso, firewall, análise de logs e proteção de serviços.",
+      "Documentar, testar e apresentar um projeto lógico integrando rede, aplicação e serviços."
+    ],
+    "methodology": "Aulas dialogadas, demonstrações e laboratórios progressivos com base nas apresentações fornecidas. Configuração das topologias freeRtr, aplicações UDP/TCP em Python, administração de VM Ubuntu, serviços e integração com Docker Compose. Atividades individuais, em duplas e em grupos, com registros de configuração, testes e diagnóstico. DHCP e NTP serão praticados em rede interna isolada. O projeto final reúne documento, configurações, ambiente integrado e apresentação ao vivo.",
+    "coverageNote": "A ementa foi preservada conforme o modelo. Não há apresentação específica para FTP, e-mail, Windows, compartilhamento de pastas/impressoras e administração de usuários, grupos e domínios; esses conteúdos precisam de complementação docente. Não foi encontrado o deck 18.",
+    "evaluationNote": "Três provas e dois trabalhos por semestre. Proposta de 10 pontos por instrumento: 50 pontos em cada semestre, preservando os 100 pontos anuais do modelo.",
+    "acronym": "INNI",
+    "calendarFile": "../../calendario_integrado_2027.pdf",
+    "calendarSource": "teaching/2027/calendario_integrado_2027.pdf",
+    "calendarNote": "Cronograma proposto com base no calendário integrado de 2027. As datas precisam ser compatibilizadas com a grade de horários da turma.",
+    "semester1Start": "2027-02-02",
+    "semester1End": "2027-07-01",
+    "semester2Start": "2027-07-26",
+    "semester2End": "2027-12-20"
+  },
+  "units": [
+    {
+      "title": "Apresentação da disciplina",
+      "presentations": [
+        1
+      ],
+      "semester": 1,
+      "theory": 2,
+      "practice": 0
+    },
+    {
+      "title": "Revisão de camadas TCP/IP e endereçamento IPv4",
+      "presentations": [
+        2
+      ],
+      "semester": 1,
+      "theory": 4,
+      "practice": 4
+    },
+    {
+      "title": "Laboratório freeRtr: topologia topo1",
+      "presentations": [
+        3
+      ],
+      "semester": 1,
+      "theory": 2,
+      "practice": 6
+    },
+    {
+      "title": "Roteamento estático e diagnóstico: topo2, topo3 e topo4",
+      "presentations": [
+        4,
+        5,
+        6
+      ],
+      "semester": 1,
+      "theory": 4,
+      "practice": 10
+    },
+    {
+      "title": "Transporte e sockets UDP/TCP em Python",
+      "presentations": [
+        7,
+        8,
+        9
+      ],
+      "semester": 1,
+      "theory": 6,
+      "practice": 10
+    },
+    {
+      "title": "Ubuntu Server e administração da VM",
+      "presentations": [
+        10
+      ],
+      "semester": 1,
+      "theory": 2,
+      "practice": 4
+    },
+    {
+      "title": "Acesso remoto, arquivos e autenticação com SSH",
+      "presentations": [
+        11
+      ],
+      "semester": 2,
+      "theory": 2,
+      "practice": 2
+    },
+    {
+      "title": "HTTP/NGINX, DNS e testes dos serviços",
+      "presentations": [
+        12,
+        13
+      ],
+      "semester": 2,
+      "theory": 4,
+      "practice": 8
+    },
+    {
+      "title": "Docker, imagens, redes, volumes e Compose",
+      "presentations": [
+        14,
+        15
+      ],
+      "semester": 2,
+      "theory": 4,
+      "practice": 8
+    },
+    {
+      "title": "Infraestrutura: DHCP e NTP",
+      "presentations": [
+        16,
+        17
+      ],
+      "semester": 2,
+      "theory": 2,
+      "practice": 6
+    },
+    {
+      "title": "Segurança em servidores e proteção dos serviços",
+      "presentations": [
+        19
+      ],
+      "semester": 2,
+      "theory": 2,
+      "practice": 4
+    },
+    {
+      "title": "Projeto lógico, documentação e apresentação",
+      "presentations": [
+        20
+      ],
+      "semester": 2,
+      "theory": 2,
+      "practice": 10
+    }
+  ],
+  "blocks": [
+    {
+      "number": 1,
+      "title": "Fundamentos, IPv4 e roteamento com freeRtr",
+      "first": 1,
+      "last": 6
+    },
+    {
+      "number": 2,
+      "title": "Transporte e programação com sockets",
+      "first": 7,
+      "last": 9
+    },
+    {
+      "number": 3,
+      "title": "Ubuntu Server, SSH e serviços web",
+      "first": 10,
+      "last": 13
+    },
+    {
+      "number": 4,
+      "title": "Containers e serviços de infraestrutura",
+      "first": 14,
+      "last": 18
+    },
+    {
+      "number": 5,
+      "title": "Segurança e projeto lógico de rede",
+      "first": 19,
+      "last": 20
+    }
+  ],
+  "presentations": [
+    {
+      "number": 1,
+      "title": "Apresentação da disciplina",
+      "source": "slides_turmas/decks/2026-12-17 rc2-01-apresentacao-da-disciplina/index.html",
+      "sourceSha256": "37478e13003b2d07548e106a1bedbbdf628287a527ecc3430eaf6c7557df73fa",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-01-apresentacao-da-disciplina/index.html",
+      "slideCount": 12,
+      "headings": [
+        "Redes de Computadores II",
+        "Você digitou um site. E agora ?",
+        "Um clique, três camadas",
+        "O que você vai dominar",
+        "De 3 a 13 dispositivos",
+        "Sua missão: fazer o ping passar",
+        "UDP arrisca, TCP garante",
+        "Seis serviços, um servidor",
+        "Todo servidor é um alvo",
+        "Junte tudo: a sua rede",
+        "Suas ferramentas de trabalho",
+        "Está tudo no repositório"
+      ],
+      "practice": "Está tudo no repositório github.com/rafaelsilvag/redes-de-computadores-II Bem-vindos!",
+      "semester": 1
+    },
+    {
+      "number": 2,
+      "title": "Revisão: camadas e IPv4",
+      "source": "slides_turmas/decks/2026-12-17 rc2-02-revisao-camadas-e-ipv4/index.html",
+      "sourceSha256": "0708b9e2b3c54aca3fde2ef7ae537e707711db8f1264da4f0d58c7229603465b",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-02-revisao-camadas-e-ipv4/index.html",
+      "slideCount": 10,
+      "headings": [
+        "Revisão: camadas e IPv4",
+        "Ninguém entrega sozinho",
+        "Cada camada põe sua etiqueta",
+        "32 bits, quatro números",
+        "A máscara decide quem é vizinho",
+        "/26: quantos cabem aqui?",
+        "/30: só dois lugares",
+        "Endereço de quarto , não de rua",
+        "Fora da rede? Gateway .",
+        "Desafio: endereçar a topo1"
+      ],
+      "practice": "Desafio da próxima aula Desafio: endereçar a topo1 h1, r1 e h2: duas redes, um ping. escolha as redes · configure as interfaces · aponte o gateway · ping",
+      "semester": 1
+    },
+    {
+      "number": 3,
+      "title": "freeRtr na prática: topo1",
+      "source": "slides_turmas/decks/2026-12-17 rc2-03-freertr-topo1/index.html",
+      "sourceSha256": "d0460333f04ed48e6d5ebd2a5ca2a4057dbfbd6a3c95522067493cc963eaf419",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-03-freertr-topo1/index.html",
+      "slideCount": 10,
+      "headings": [
+        "freeRtr na prática: topo1",
+        "Um roteador inteiro num .jar",
+        "Uma linha instala tudo",
+        "Um arquivo cria, outro configura",
+        "O cabo é um par de portas",
+        "run.sh liga a topologia",
+        "Cada equipamento tem um ramal",
+        "Dê um endereço à interface",
+        "Grite e ouça o eco",
+        "Sua vez: a topo1 pingando"
+      ],
+      "practice": "Atividade da aula Sua vez: a topo1 pingando Do zero ao primeiro !!!!! em sete passos.",
+      "semester": 1
+    },
+    {
+      "number": 4,
+      "title": "Roteamento estático: topo2",
+      "source": "slides_turmas/decks/2026-12-17 rc2-04-roteamento-estatico-topo2/index.html",
+      "sourceSha256": "ece4236bb234995fbc811b4c83e0b183152f5db106b6e5f3abe9d22efea062fd",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-04-roteamento-estatico-topo2/index.html",
+      "slideCount": 10,
+      "headings": [
+        "Roteamento estático: topo2",
+        "Cinco equipamentos, quatro redes",
+        "O roteador só conhece os vizinhos",
+        "Destino e próximo salto",
+        "Rota direta ou indireta",
+        "Escreva a rota no r1",
+        "Toda ida precisa de volta",
+        "Seis rotas fecham a conta",
+        "Siga o pacote com traceroute",
+        "Desafio: a topo2 de ponta a ponta"
+      ],
+      "practice": "Atividade da aula Desafio: a topo2 de ponta a ponta Ping e traceroute de h1 até h2, ida e volta.",
+      "semester": 1
+    },
+    {
+      "number": 5,
+      "title": "Mais caminhos: topo3",
+      "source": "slides_turmas/decks/2026-12-17 rc2-05-roteamento-topo3/index.html",
+      "sourceSha256": "4d466a2bdcad4b2a1baf57e1fee717e5c0b6d6a08998910eda61d99a4eebbbc3",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-05-roteamento-topo3/index.html",
+      "slideCount": 10,
+      "headings": [
+        "Mais caminhos: topo3",
+        "Sete equipamentos, sete redes",
+        "Dois caminhos até o h2",
+        "A rota estática escolhe um",
+        "Ida por um lado, volta pelo outro",
+        "Caiu o enlace, caiu o ping",
+        "Loop: o pacote que não chega",
+        "Ping diz se, traceroute diz onde",
+        "17 rotas fecham a conta",
+        "Desafio: a topo3 completa"
+      ],
+      "practice": "Atividade da aula Desafio: a topo3 completa Os três hosts se pingando, um enlace derrubado e a rota corrigida.",
+      "semester": 1
+    },
+    {
+      "number": 6,
+      "title": "A rede do Brasil: topo4",
+      "source": "slides_turmas/decks/2026-12-17 rc2-06-roteamento-topo4/index.html",
+      "sourceSha256": "6b9ba2caf862f10dd90cb70f8d8a9f0170e5d38da8116f48db122b7474fadaea",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-06-roteamento-topo4/index.html",
+      "slideCount": 11,
+      "headings": [
+        "A rede do Brasil: topo4",
+        "Nove capitais, uma rede",
+        "A regra dos endereços",
+        "De Vitória a Curitiba",
+        "Pontas usam a rota padrão",
+        "Quem liga em quem",
+        "O mapa dos comandos",
+        "Onde o pacote parou ?",
+        "Dicas antes de digitar",
+        "Atividade: cada grupo, uma região",
+        "Desafio: Vitória pinga Curitiba"
+      ],
+      "practice": "Atividade da aula Desafio: Vitória pinga Curitiba E os quatro hosts se alcançam, ida e volta.",
+      "semester": 1
+    },
+    {
+      "number": 7,
+      "title": "Camada de transporte: portas, TCP e UDP",
+      "source": "slides_turmas/decks/2026-12-17 rc2-07-camada-de-transporte/index.html",
+      "sourceSha256": "2be3e71a99a47f7dfc92ab47a7c3c33791814d94d016fb474352bb2eacebb244",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-07-camada-de-transporte/index.html",
+      "slideCount": 16,
+      "headings": [
+        "Camada de transporte: portas, TCP e UDP",
+        "Um IP, muitas portas",
+        "Porta entrega, protocolo explica",
+        "O que identifica uma conversa",
+        "Portas conhecidas e efêmeras",
+        "UDP: a ligação não espera",
+        "TCP: primeiro o aperto de mão",
+        "TCP: a imagem só fecha completa",
+        "TCP: congestiona, recua e divide",
+        "UDP ou TCP ?",
+        "Servidor UDP em seis linhas",
+        "Cliente UDP: sendto e pronto",
+        "Servidor TCP: listen e accept",
+        "Cliente TCP: connect , send, recv",
+        "Quem está escutando ?",
+        "Desafio: o UDP que responde"
+      ],
+      "practice": "Atividade da aula Desafio: o UDP que responde Descomente o recv do client_udp.py e faça o servidor devolver a mensagem. \"q\" encerra e \"ok\" confirma: você já criou um protocolo de aplicação",
+      "semester": 1
+    },
+    {
+      "number": 8,
+      "title": "Sockets UDP: o servidor responde",
+      "source": "slides_turmas/decks/2026-12-17 rc2-08-sockets-udp-python/index.html",
+      "sourceSha256": "b15b4b64dc085ea0317382cff797c29e71f40eb928090f88ad745911f6b5897f",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-08-sockets-udp-python/index.html",
+      "slideCount": 15,
+      "headings": [
+        "Sockets UDP: o servidor responde",
+        "Socket: a tomada do programa",
+        "Quem escuta faz bind",
+        "A rede só leva bytes",
+        "recvfrom diz quem mandou",
+        "Servidor eco",
+        "E se a resposta não vier ?",
+        "Um socket, vários clientes",
+        "Servidor de chat centralizado",
+        "Cliente do chat: ouvir e falar",
+        "O protocolo da turma",
+        "Uma conversa no protocolo",
+        "O servidor separa comando e argumento",
+        "Testar sem escrever cliente",
+        "Desafio: o chat da turma"
+      ],
+      "practice": "Atividade da aula Desafio: o chat da turma Um servidor no laboratório, porta 5000: cada grupo escreve um cliente que segue o protocolo. Quem segue o protocolo conversa com qualquer outro cliente da turma",
+      "semester": 1
+    },
+    {
+      "number": 9,
+      "title": "Sockets TCP: primeiro a conexão",
+      "source": "slides_turmas/decks/2026-12-17 rc2-09-sockets-tcp-python/index.html",
+      "sourceSha256": "451bfded9b5a71c69ec2b983cf2fbdfe3db4e76fe064a9127dd59a904d887e46",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-09-sockets-tcp-python/index.html",
+      "slideCount": 15,
+      "headings": [
+        "Sockets TCP: primeiro a conexão",
+        "UDP manda, TCP liga antes",
+        "O servidor: bind, listen, accept",
+        "connect dispara o handshake",
+        "accept devolve um socket novo",
+        "Vários clientes, a mesma porta",
+        "recv vazio: o outro desligou",
+        "TCP é fluxo, não mensagem",
+        "Cada mensagem termina em \\n",
+        "Uma thread por cliente",
+        "Eco TCP completo",
+        "Erros que vão aparecer",
+        "O chat da turma em TCP",
+        "Testar sem escrever cliente",
+        "UDP ou TCP para o chat ?"
+      ],
+      "practice": "Atividade da aula UDP ou TCP para o chat ? Desafio: porte o chat da turma para TCP, com o mesmo protocolo e um \\n no fim de cada comando. Mesmo protocolo, outro transporte: o cliente de um grupo conversa com o servidor de outro",
+      "semester": 1
+    },
+    {
+      "number": 10,
+      "title": "Ubuntu na VM: a máquina dos serviços",
+      "source": "slides_turmas/decks/2026-12-17 rc2-10-ubuntu-server/index.html",
+      "sourceSha256": "9007fde78ce7f6d73694db374aab8f5a75f78b00ddeaaaa9880df29737efdbcd",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-10-ubuntu-server/index.html",
+      "slideCount": 15,
+      "headings": [
+        "Ubuntu na VM: a máquina dos serviços",
+        "Uma VM na rede do Ifes",
+        "Onde estou? pwd, ls, cd",
+        "Os diretórios que importam",
+        "Copiar, mover, apagar",
+        "Editar no editor, copiar com sudo",
+        "Lendo o ls -l",
+        "apt: de onde vêm os programas",
+        "systemctl: o painel dos serviços",
+        "start não é enable",
+        "O serviço escreve um diário",
+        "Quanto sobra: memória e disco",
+        "Meu IP e meu caminho",
+        "ssh: entrar na máquina do colega",
+        "Roteiro do laboratório"
+      ],
+      "practice": "Atividade da aula Roteiro do laboratório Na sua VM: descubra o IP, alcance o colega, instale, controle um serviço e confira os recursos. Máquina pronta: no próximo deck ela recebe o serviço SSH",
+      "semester": 1
+    },
+    {
+      "number": 11,
+      "title": "SSH: o terminal de outra máquina",
+      "source": "slides_turmas/decks/2026-12-17 rc2-11-ssh/index.html",
+      "sourceSha256": "e569b47cea3227bc4121e3ac6300a244cf0c77949536551494ddf2db9cbf23b8",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-11-ssh/index.html",
+      "slideCount": 15,
+      "headings": [
+        "SSH: o terminal de outra máquina",
+        "Telnet entrega a senha",
+        "Cliente ssh, servidor sshd",
+        "Instalar e conferir",
+        "Primeiro acesso: a impressão digital",
+        "Senha ou chave ?",
+        "ssh-keygen e ssh-copy-id",
+        "Como a chave prova quem é você",
+        "Um comando, sem abrir sessão",
+        "scp: copiar entre máquinas",
+        "Configurar o servidor",
+        "Quem entrou na minha máquina ?",
+        "Túnel: a porta do colega aqui",
+        "Os erros que vão aparecer",
+        "Entrar sem senha"
+      ],
+      "practice": "Atividade da aula Entrar sem senha Gere a sua chave, copie para o colega e entre na VM dele sem digitar senha. Depois: um scp de ida e volta e o seu banner no login do colega",
+      "semester": 2
+    },
+    {
+      "number": 12,
+      "title": "HTTP: a língua da web",
+      "source": "slides_turmas/decks/2026-12-17 rc2-12-http/index.html",
+      "sourceSha256": "9a20d1ade34be439af1a3a0d827ef39dfccb7415269d686b204e58cec85a227c",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-12-http/index.html",
+      "slideCount": 21,
+      "headings": [
+        "HTTP: a língua da web",
+        "O que acontece ao dar Enter",
+        "DNS: o nome vira número",
+        "Anatomia de uma URL",
+        "A requisição é texto",
+        "A resposta: status, cabeçalhos e corpo",
+        "Códigos de status",
+        "GET busca, POST envia",
+        "Content-Type diz o que é",
+        "Uma página, várias requisições",
+        "HTTP não lembra de você",
+        "Cache: 304 Not Modified",
+        "NGINX no ar",
+        "Publicar o seu site",
+        "Um site por nome",
+        "O cabeçalho Host escolhe o site",
+        "Os diários do NGINX",
+        "HTTPS: o mesmo HTTP, cifrado",
+        "Quem garante o banco",
+        "O que o navegador confere",
+        "O site da turma"
+      ],
+      "practice": "Atividade da aula O site da turma Publique o seu site no NGINX, abra o F12, provoque um 404 e encontre a requisição no log. Depois: acesse o site do colega por turma.local",
+      "semester": 2
+    },
+    {
+      "number": 13,
+      "title": "DNS: um nome para o seu site",
+      "source": "slides_turmas/decks/2026-12-17 rc2-13-dns/index.html",
+      "sourceSha256": "8ae96187c9ab477f85404487a705680b80078c98e5ad7fcb7d920b026d2de6dd",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-13-dns/index.html",
+      "slideCount": 14,
+      "headings": [
+        "DNS: um nome para o seu site",
+        "Quem responde pelo seu nome",
+        "O registro é uma ficha",
+        "Crie o seu domínio",
+        "A: nome para IPv4",
+        "AAAA: nome para IPv6",
+        "CNAME: um apelido",
+        "MX: para onde vai o e-mail",
+        "TTL: a validade da resposta",
+        "Pergunte com dig",
+        "Quem a sua VM pergunta",
+        "O nome chega ao NGINX",
+        "Quando o nome não resolve",
+        "O seu domínio"
+      ],
+      "practice": "Atividade da aula O seu domínio Crie o seu domínio em redes.ifes.br no painel, cadastre A, CNAME e MX e confira cada registro com o dig. Depois: abra o site do colega pelo nome",
+      "semester": 2
+    },
+    {
+      "number": 14,
+      "title": "Docker: o serviço numa caixa",
+      "source": "slides_turmas/decks/2026-12-17 rc2-14-docker/index.html",
+      "sourceSha256": "0399db4c112f72f04cdc9e7d903dacdcb99499a2dbd1541d2f2346b46047d70f",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-14-docker/index.html",
+      "slideCount": 17,
+      "headings": [
+        "Docker: o serviço numa caixa",
+        "Na minha máquina funciona",
+        "VM ou contêiner",
+        "Imagem e contêiner",
+        "Instalar pelo repositório oficial",
+        "O primeiro teste",
+        "Um NGINX em caixa",
+        "Porta de fora, porta de dentro",
+        "O ciclo de vida",
+        "O seu site na caixa",
+        "Dockerfile: a receita",
+        "Camadas e cache",
+        "Entrar na caixa",
+        "A rede do Docker",
+        "Volume: o dado que fica",
+        "Quando não sobe",
+        "O seu site em contêiner"
+      ],
+      "practice": "Atividade da aula O seu site em contêiner Escreva o Dockerfile do seu site, gere a imagem site-seunome:1.0 e publique na porta 8081. Depois: abra o contêiner do colega pelo IP e pela porta",
+      "semester": 2
+    },
+    {
+      "number": 15,
+      "title": "Compose: vários contêineres, um arquivo",
+      "source": "slides_turmas/decks/2026-12-17 rc2-15-docker-compose/index.html",
+      "sourceSha256": "e2c1d27b9e8c2dd409e6bbc92782d0b3e0a6ace0faf3f59a5d21a7b361e88458",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-15-docker-compose/index.html",
+      "slideCount": 16,
+      "headings": [
+        "Compose: vários contêineres, um arquivo",
+        "Comandos demais",
+        "Do docker run ao YAML",
+        "YAML: os espaços contam",
+        "Subir e descer",
+        "Os comandos do dia a dia",
+        "Um site com banco",
+        "O compose.yaml do WordPress",
+        "Os serviços se acham pelo nome",
+        "Senhas no .env",
+        "Instalação pelo navegador",
+        "O volume guarda o banco",
+        "Logs de todos os serviços",
+        "Mudou o arquivo? up de novo",
+        "Quando não sobe",
+        "O blog da dupla"
+      ],
+      "practice": "Atividade da aula O blog da dupla Suba o WordPress com MariaDB na porta 8082, publique um post e confira que ele sobrevive a um down e a um up. Depois: comente no blog do colega",
+      "semester": 2
+    },
+    {
+      "number": 16,
+      "title": "DHCP: o IP que chega sozinho",
+      "source": "slides_turmas/decks/2026-12-17 rc2-16-dhcp/index.html",
+      "sourceSha256": "0c71ddcf3d446eca0bdaa6116fc0133a44c49686be976c8abc574365d93f5b08",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-16-dhcp/index.html",
+      "slideCount": 17,
+      "headings": [
+        "DHCP: o IP que chega sozinho",
+        "O que a VM recebe",
+        "DORA em quatro mensagens",
+        "Sem IP, só dá para gritar",
+        "Capture o DHCP do Ifes",
+        "Lendo a captura",
+        "A concessão tem prazo",
+        "Dois DHCP na mesma rede",
+        "Uma rede só da dupla",
+        "IP fixo no servidor",
+        "O dhcpd numa imagem",
+        "A configuração do dhcpd",
+        "O dhcpd na rede do host",
+        "Subir e entregar o IP",
+        "Reserva: sempre o mesmo IP",
+        "Quando ninguém recebe IP",
+        "O DHCP da dupla"
+      ],
+      "practice": "Atividade da aula O DHCP da dupla Capture o DORA do Ifes na enp0s3. Depois monte a rede interna da dupla, suba o isc-dhcp-server no servidor e faça a VM do colega receber um IP de 192.168.50.100 a 192.168.50.150. Desafio: reserve um IP fixo pelo MAC do colega",
+      "semester": 2
+    },
+    {
+      "number": 17,
+      "title": "NTP: todos com a mesma hora",
+      "source": "slides_turmas/decks/2026-12-17 rc2-17-ntp/index.html",
+      "sourceSha256": "472daa55d2977616840de8241115ec121d06ac2c1f4096195c3866c2115d6ccd",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-17-ntp/index.html",
+      "slideCount": 16,
+      "headings": [
+        "NTP: todos com a mesma hora",
+        "Relógios que discordam",
+        "A hora desce em estratos",
+        "Quatro marcas de tempo",
+        "O relógio da VM",
+        "De onde vem a hora",
+        "Corrige devagar, sem saltos",
+        "Um servidor de hora da dupla",
+        "A configuração do chrony",
+        "O chrony num contêiner",
+        "Subir e conferir o estrato",
+        "O Beto pergunta para a Ana",
+        "As marcas de tempo no pacote",
+        "Desacerte e corrija",
+        "Quando a hora não acerta",
+        "A hora da dupla"
+      ],
+      "practice": "Atividade da aula A hora da dupla Suba o chrony em contêiner na VM do servidor, servindo a hora na rede interna da dupla, e faça a VM do colega sincronizar com ele no estrato 3. Desafio: desacerte o relógio do colega e corrija com makestep",
+      "semester": 2
+    },
+    {
+      "number": 19,
+      "title": "Segurança: feche as portas que sobram",
+      "source": "slides_turmas/decks/2026-12-17 rc2-19-seguranca-em-servidores/index.html",
+      "sourceSha256": "9f5e77f9294af84c05391b382ea863e6b936352f156453907494697bf92d6098",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-19-seguranca-em-servidores/index.html",
+      "slideCount": 19,
+      "headings": [
+        "Segurança: feche as portas que sobram",
+        "Cada porta aberta é uma entrada",
+        "Defesa em camadas",
+        "Atualizar fecha buracos",
+        "O firewall decide quem entra",
+        "Ligar o ufw",
+        "Testar do lado de fora",
+        "O Docker fura o ufw",
+        "Força bruta no SSH",
+        "fail2ban: errou demais, bloqueado",
+        "Quem está bloqueado",
+        "SSH só com chave",
+        "A senha viaja aberta",
+        "Um certificado para o site",
+        "NGINX na porta 443",
+        "O aviso do navegador",
+        "O mínimo de privilégio",
+        "Quando a proteção atrapalha",
+        "Blinde o servidor da dupla"
+      ],
+      "practice": "Atividade da aula Blinde o servidor da dupla Ligue o ufw só com as portas necessárias, ative o fail2ban no SSH e publique o site em HTTPS. Depois troquem de papel: o colega testa as portas e erra a senha, e você confere os bloqueios. Desafio: feche a porta 8080 do Docker sem desligar o contêiner",
+      "semester": 2
+    },
+    {
+      "number": 20,
+      "title": "Projeto lógico: do tema ao sistema",
+      "source": "slides_turmas/decks/2026-12-17 rc2-20-projeto-logico-de-rede/index.html",
+      "sourceSha256": "79e1c6c83f0ade403c662a0ab19e3e2a45557f08fe062121588fb4f9a6799365",
+      "file": "../../../../slides_turmas/decks/2026-12-17%20rc2-20-projeto-logico-de-rede/index.html",
+      "slideCount": 23,
+      "headings": [
+        "Projeto lógico: do tema ao sistema",
+        "Serviços soltos não são sistema",
+        "Cada grupo, um tema",
+        "Quatro pessoas, quatro frentes",
+        "Descreva o projeto do grupo",
+        "A aplicação em quatro contêineres",
+        "O caminho de um pedido",
+        "As pastas do projeto",
+        "O plano de endereçamento",
+        "Duas redes, um muro",
+        "Só a porta da frente",
+        "ORM: a tabela vira objeto",
+        "O modelo no Sequelize",
+        "O backend em Express",
+        "A imagem do backend",
+        "O NGINX reparte os pedidos",
+        "Um compose.yaml para tudo",
+        "Subir e testar",
+        "A hora de quem mede",
+        "A porta para a IoT",
+        "A apresentação ao vivo",
+        "Quando não integra",
+        "O sistema do grupo"
+      ],
+      "practice": "Projeto final O sistema do grupo Escolham o tema, escrevam o documento do projeto e subam a primeira versão: uma rota GET e uma POST gravando no PostgreSQL pelo Sequelize, atrás do NGINX, com o ntp no mesmo compose.yaml. Entrega: documento, compose.yaml com as configs e apresentação ao vivo",
+      "semester": 2
+    }
+  ],
+  "assessments": [
+    {
+      "semester": 1,
+      "code": "P1",
+      "kind": "Prova individual",
+      "date": "2027-03-16",
+      "scope": "Camadas TCP/IP, IPv4, máscaras, gateways e roteamento estático nas topologias freeRtr",
+      "presentations": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "points": 10
+    },
+    {
+      "semester": 1,
+      "code": "T1",
+      "kind": "Trabalho prático",
+      "date": "2027-04-13",
+      "scope": "Configuração, diagnóstico e documentação de topologias freeRtr",
+      "presentations": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "points": 10
+    },
+    {
+      "semester": 1,
+      "code": "P2",
+      "kind": "Prova individual",
+      "date": "2027-05-04",
+      "scope": "Transporte: portas, TCP/UDP e sockets em Python",
+      "presentations": [
+        7,
+        8,
+        9
+      ],
+      "points": 10
+    },
+    {
+      "semester": 1,
+      "code": "T2",
+      "kind": "Trabalho prático",
+      "date": "2027-06-01",
+      "scope": "Chat cliente-servidor UDP/TCP em Python e execução no laboratório",
+      "presentations": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "points": 10
+    },
+    {
+      "semester": 1,
+      "code": "P3",
+      "kind": "Prova individual",
+      "date": "2027-06-22",
+      "scope": "Sockets UDP/TCP, tratamento de conexões e administração básica do Ubuntu Server",
+      "presentations": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "points": 10
+    },
+    {
+      "semester": 2,
+      "code": "P1",
+      "kind": "Prova individual",
+      "date": "2027-08-31",
+      "scope": "Ubuntu Server, SSH, HTTP/NGINX, DNS e diagnóstico dos serviços",
+      "presentations": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "points": 10
+    },
+    {
+      "semester": 2,
+      "code": "T1",
+      "kind": "Trabalho prático",
+      "date": "2027-09-14",
+      "scope": "Serviços HTTP/DNS e publicação de aplicação em container Docker",
+      "presentations": [
+        12,
+        13,
+        14
+      ],
+      "points": 10
+    },
+    {
+      "semester": 2,
+      "code": "P2",
+      "kind": "Prova individual",
+      "date": "2027-10-26",
+      "scope": "Docker e Compose: imagens, redes, portas, volumes e integração",
+      "presentations": [
+        14,
+        15
+      ],
+      "points": 10
+    },
+    {
+      "semester": 2,
+      "code": "P3",
+      "kind": "Prova individual",
+      "date": "2027-11-16",
+      "scope": "DHCP, NTP, firewall, proteção de acesso e análise de logs",
+      "presentations": [
+        16,
+        17,
+        19
+      ],
+      "points": 10
+    },
+    {
+      "semester": 2,
+      "code": "T2",
+      "kind": "Projeto em grupo",
+      "date": "2027-12-07",
+      "scope": "Projeto lógico integrado: documento, Compose, aplicação, dados, serviços e demonstração",
+      "presentations": [
+        20
+      ],
+      "points": 10
+    }
+  ]
+}

@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DHCP · Redes de Computadores II</title>
+
+<!-- ==========================================================
+     MIRA-DEFAULT · template oficial padrão do Mira
+     ----------------------------------------------------------
+     Um slide = um título em cima e uma animação ocupando todo o
+     resto do quadro 16:9. Sem card, sem pílulas, sem moldura: a
+     animação É o slide.
+
+     Veio do mira-studio-full, mas SÓ a parte de animação. Ficaram
+     de fora, de propósito, as coisas que existem para gravar:
+       - regra dos terços (animação 2/3 + câmera 1/3)
+       - layout de câmera cheia
+       - teleprompter e gravador
+     Slide comum não tem câmera. Quem precisa gravar usa
+     /mira-studio-full (16:9) ou /mira-studio (9:16), que seguem
+     existindo com essas peças.
+
+     ESTRUTURA DE UM SLIDE DE CONTEÚDO (é o contrato; os agentes
+     de animação procuram .anim-stage):
+
+       <section>
+         <div class="slide-main">
+           <h2>Título <span class="accent">destacado</span></h2>
+           <div class="anim-stage"><svg id="..."></svg></div>
+         </div>
+       </section>
+
+     O PALCO OCUPA O QUADRO INTEIRO, de borda a borda: o .anim-stage
+     é absoluto e cobre a <section> toda, por baixo do título. Não é
+     mais "o que sobra depois do título".
+
+     O TÍTULO FICA POR CIMA de tudo que é do template. A faixa de
+     z-index deste arquivo vai até 10; os módulos de autoria
+     (mira-draw, mira-edit) usam 99998 e acima, e continuam acima do
+     título de propósito, senão não daria para desenhar nem editar
+     por cima dele.
+
+     A ANIMAÇÃO EVITA A FAIXA DO TÍTULO. O palco() mede o título e
+     entrega a faixa livre em unidades do viewBox:
+
+       F.topo         y onde a área livre começa (abaixo do título)
+       F.alturaUtil   altura dessa área
+       F.vy(k)        mapeia 0..1 na faixa livre. Use no lugar de F.H * k
+
+     Regra: nada FOCAL acima de F.topo. Ambiente pode atravessar,
+     porque atrás do título ele lê como profundidade, não como
+     conflito. Os 50px de padding continuam sendo a área segura das
+     bordas.
+     ========================================================== -->
+<link href="assets/vendor/inter.css" rel="stylesheet">
+<script src="assets/vendor/d3.v7.min.js"></script>
+<style>
+/* @MIRA:THEME:START */
+/* MIRA THEME: light-minimal com a cor do Ifes
+   Fundo claro, tipografia escura. Primária = verde institucional
+   do Ifes (#2F9E41), acento = verde escuro para texto sobre fundo claro. */
+:root {
+    --mira-primary: #2F9E41;
+    --mira-crop: #35D07F;
+    --mira-bg: #FAFAF7;
+    --mira-text: #1A1A1A;
+    --mira-text-soft: rgba(26, 26, 26, 0.72);
+    --mira-text-softer: rgba(26, 26, 26, 0.50);
+    --mira-card-bg: rgba(255, 255, 255, 0.85);
+    --mira-card-border: rgba(0, 0, 0, 0.08);
+    --mira-glow-soft: rgba(47, 158, 65, 0.15);
+    --mira-glow-strong: rgba(47, 158, 65, 0.25);
+    --mira-icon-bg: rgba(47, 158, 65, 0.15);
+    --mira-icon-border: rgba(47, 158, 65, 0.30);
+    --mira-pill-bg: rgba(0, 0, 0, 0.03);
+    --mira-pill-border: rgba(0, 0, 0, 0.08);
+    --mira-stage-glow: rgba(47, 158, 65, 0.06);
+    --mira-accent-2: #1E7A30;
+}
+
+/* ============================================================
+   MIRA — base.css
+   Estrutura compartilhada por todos os temas.
+   Os temas definem apenas as CSS variables (--mira-*).
+   ============================================================ */
+
+body {
+    background: var(--mira-bg);
+    min-height: 100vh;
+    color: var(--mira-text);
+    font-family: 'Inter', sans-serif;
+}
+
+.primary-color { color: var(--mira-primary); }
+.primary-bg { background: var(--mira-primary); }
+
+.glass-card {
+    background: var(--mira-card-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--mira-card-border);
+    box-shadow: 0 10px 30px var(--mira-glow-soft);
+    transition: all 0.3s ease;
+    border-radius: 0.75rem;
+}
+
+.glass-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px var(--mira-glow-strong);
+}
+
+.icon-hero {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    background: var(--mira-icon-bg);
+    border: 1px solid var(--mira-icon-border);
+}
+
+.attribute-pill {
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    transition: all 0.25s ease;
+    border-radius: 9999px;
+}
+
+.attribute-pill:hover {
+    background: var(--mira-icon-bg);
+    border-color: var(--mira-icon-border);
+    transform: translateY(-3px);
+}
+
+/* Palco de animação D3 — tamanho padrão do canvas */
+.anim-stage {
+    width: 100%;
+    height: clamp(400px, 60vh, 620px);
+    background: radial-gradient(circle at 50% 50%, var(--mira-stage-glow), transparent 70%);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.anim-stage svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.replay-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    background: var(--mira-pill-bg);
+    border: 1px solid var(--mira-pill-border);
+    color: var(--mira-text-soft);
+    border-radius: 9999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.replay-btn:hover {
+    background: var(--mira-icon-bg);
+    color: var(--mira-primary);
+}
+
+.text-soft { color: var(--mira-text-soft); }
+.text-softer { color: var(--mira-text-softer); }
+
+@keyframes mira-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.08); opacity: 0.85; }
+}
+
+@keyframes mira-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@keyframes mira-gradient-shift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* @MIRA:THEME:END */
+
+/* ----------------------------------------------------------
+   A estrutura vem DEPOIS do bloco do tema de propósito: o
+   "npx mira-animator new --theme=..." troca só aquele bloco, e
+   o que está aqui embaixo precisa continuar valendo por cima do
+   que o tema trouxer.
+   ---------------------------------------------------------- */
+:root {
+    --accent: var(--mira-primary);
+    --bg: var(--mira-bg);
+    --ink: var(--mira-text);
+    --muted: var(--mira-text-soft);
+    --line: var(--mira-card-border);
+    /* quadro 16:9 que cabe inteiro na janela */
+    --fmt-w: min(100vw, calc(100vh * 16 / 9));
+    --fmt-h: calc(var(--fmt-w) * 9 / 16);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: #000000; scroll-behavior: smooth; scroll-snap-type: y proximity; }
+/* sem barra de rolagem: ela roubaria largura do quadro e criaria
+   scroll horizontal em tela cheia. Navegue por seta ou roda. */
+html { scrollbar-width: none; overflow-x: hidden; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+body {
+    background: #000000;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+body > section {
+    position: relative;
+    width: var(--fmt-w);
+    height: var(--fmt-h);
+    min-height: var(--fmt-h);
+    /* centraliza o quadro: em tela que não é 16:9 a sobra vira
+       faixa cinza acima e abaixo, nunca o slide seguinte */
+    margin: calc((100vh - var(--fmt-h)) / 2) 0;
+    scroll-margin-top: calc((100vh - var(--fmt-h)) / 2);
+    overflow: hidden;
+    background: var(--bg);
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+}
+
+/* DIRETIVA DA CAPA: o título do primeiro slide nunca quebra
+   deixando artigo ou preposição sozinho na linha de baixo. */
+body > section:first-of-type h1,
+body > section:first-of-type h2 { text-wrap: balance; }
+
+h1 { font-size: clamp(34px, 7.4vh, 72px); line-height: 1.02; letter-spacing: -.02em; font-weight: 800; }
+h2 { font-size: clamp(28px, 4.6vh, 46px); line-height: 1.1; letter-spacing: -.01em; font-weight: 800; }
+p  { font-size: clamp(15px, 2vh, 20px); line-height: 1.5; color: var(--muted); }
+.accent { color: var(--accent); }
+
+/* ---------- capa e encerramento: texto centrado no quadro ---------- */
+.slide-centro {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 50px;
+    text-align: center;
+}
+.slide-centro .marca {
+    font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--mira-text-softer);
+}
+
+/* ---------- slide de conteúdo: título em cima, animação no resto ---------- */
+.slide-main {
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 50px;              /* área segura */
+}
+/* o título fica POR CIMA do palco, que agora passa por baixo dele.
+   z-index 10 é o teto deste template; mira-draw e mira-edit vivem em
+   99998 e acima, e continuam por cima do título de propósito, senão
+   não daria para desenhar nem editar sobre ele. */
+.slide-main h2 {
+    flex: 0 0 auto;
+    margin-bottom: 14px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+}
+
+/* o palco: O QUADRO INTEIRO, de borda a borda.
+
+   `inset: 0` resolve contra a <section>, porque o .slide-main é
+   estático e a <section> é `position: relative`. Sair do fluxo é o
+   que faz o palco passar POR BAIXO do título em vez de começar
+   depois dele.
+
+   Os resets de fundo e raio não são enfeite. Quando o
+   "new --theme=..." injeta o base.css, ele traz `.anim-stage` com
+   altura fixa (clamp 400-620px), glow radial e cantos arredondados,
+   que é a linguagem de CARD. Aqui o palco É o slide: sem neutralizar
+   isso, o deck gerado sai com uma caixinha arredondada no meio, que
+   é exatamente o que este template existe para não ser. */
+.anim-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    background: none;
+    border-radius: 0;
+}
+.anim-stage svg { width: 100%; height: 100%; display: block; }
+
+/* @MIRA:RESPONSIVE:START */
+/* ============================================================
+   MIRA — responsive.css  (camada de reflow mobile-first)
+   Objetivo: TODO slide 16:9 do Mira vira legível no celular em
+   retrato SEM arquivo mobile separado. O mesmo deck se reorganiza:
+   fontes encolhem, grids empilham, padding reduz, palcos escalam.
+
+   Estratégia: os decks nascem "desktop-first" (classes Tailwind com
+   tamanhos fixos: text-6xl, p-10, ...). Esta camada sobrescreve essas
+   classes abaixo de 640px. Usa !important de propósito — precisa
+   vencer o Tailwind CDN (injetado em runtime) em decks legados sem
+   reescrever o HTML. Os clamps têm teto ~= valor desktop, então em
+   telas largas nada muda; só encolhem no estreito.
+   ============================================================ */
+
+/* Guarda universal contra overflow horizontal (o "print cortado" no zap). */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas, iframe, table, pre { max-width: 100%; }
+
+@media (max-width: 640px) {
+
+  /* --- Tipografia fluida: encolhe títulos gigantes no celular --- */
+  .text-9xl { font-size: clamp(3rem, 12vw, 5rem)      !important; line-height: 1.05 !important; }
+  .text-8xl { font-size: clamp(2.75rem, 11vw, 4.5rem) !important; line-height: 1.06 !important; }
+  .text-7xl { font-size: clamp(2.25rem, 10vw, 3.75rem)!important; line-height: 1.08 !important; }
+  .text-6xl { font-size: clamp(2rem, 9vw, 3rem)       !important; line-height: 1.1  !important; }
+  .text-5xl { font-size: clamp(1.75rem, 8vw, 2.5rem)  !important; line-height: 1.12 !important; }
+  .text-4xl { font-size: clamp(1.5rem, 7vw, 2rem)     !important; line-height: 1.15 !important; }
+  .text-3xl { font-size: clamp(1.35rem, 6vw, 1.75rem) !important; line-height: 1.2  !important; }
+  .text-2xl { font-size: clamp(1.2rem, 5vw, 1.5rem)   !important; line-height: 1.25 !important; }
+  .text-xl  { font-size: clamp(1.05rem, 4.5vw, 1.25rem)!important; line-height: 1.3 !important; }
+
+  /* Títulos: quebram entre palavras; só partem uma palavra se ela sozinha
+     estourar a largura. Sem hyphens:auto — em PT ele hifena no meio
+     ("pode-rosas") e fica feio em título de display. */
+  h1, h2, h3 { overflow-wrap: break-word; }
+
+  /* --- Espaçamento: paddings de desktop sufocam o celular --- */
+  .p-12 { padding: 1.25rem !important; }
+  .p-10 { padding: 1.15rem !important; }
+  .p-8  { padding: 1.05rem !important; }
+  .px-12, .px-10 { padding-left: 1.15rem !important; padding-right: 1.15rem !important; }
+  .px-8 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .py-16 { padding-top: 2.5rem !important; padding-bottom: 2.5rem !important; }
+  .gap-8 { gap: 1rem !important; }
+  .gap-10, .gap-12 { gap: 1.25rem !important; }
+
+  /* --- Layout: seção de slide sempre alcançável pelo topo ---
+     min-h-screen + justify-center clipa o topo quando o conteúdo é
+     maior que a tela. No celular, ancora no topo e deixa rolar. */
+  .min-h-screen {
+    min-height: 100dvh !important;
+    height: auto !important;
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+  .min-h-screen.justify-center,
+  .min-h-screen.items-center { justify-content: flex-start !important; }
+
+  /* --- Grids/flex de 2+ colunas empilham (redundante ao md: do
+         Tailwind, mas cobre grids sem breakpoint declarado). --- */
+  .grid-cols-2, .grid-cols-3, .grid-cols-4 { grid-template-columns: 1fr !important; }
+
+  /* --- Palco de animação (D3/SVG/canvas): nunca estoura a largura,
+         mantém proporção e encolhe a altura. --- */
+  .anim-stage {
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    min-height: 0 !important;
+  }
+
+  /* --- Tabelas: fonte menor + rolagem horizontal se precisar. --- */
+  table { font-size: 0.82rem !important; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+
+  /* --- Controles flutuantes respeitam a safe-area do iPhone. --- */
+  #mira-next, #next-card {
+    bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    right: max(1rem, env(safe-area-inset-right)) !important;
+    width: 44px !important; height: 44px !important;
+  }
+}
+/* @MIRA:RESPONSIVE:END */
+
+/* ---------- marca Ifes Campus Cachoeiro: canto de todo slide; grande na capa ---------- */
+body > section::before {
+    content: ''; position: absolute; z-index: 11; pointer-events: none;
+    top: calc(var(--fmt-h) * .03); left: calc(var(--fmt-w) * .018);
+    width: calc(var(--fmt-h) * .12); height: calc(var(--fmt-h) * .12);
+    background: url(assets/ifes-cachoeiro.png) left top / contain no-repeat;
+}
+body > section:first-of-type::before { display: none; }
+.logo-capa { height: calc(var(--fmt-h) * .24); width: auto; margin-bottom: 6px; }
+
+.slide-centro { position: relative; z-index: 1; }
+.passos { font-size: clamp(14px, 1.9vh, 19px); color: var(--mira-text-soft); }
+.passos strong { color: var(--mira-primary); }
+</style>
+</head>
+<body>
+
+<!-- === SLIDE 1 · CAPA === -->
+<section>
+    <!-- @MIRA:SIZE 3/10 -->
+    <div class="anim-stage"><svg id="stage-capa" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <img class="logo-capa" src="assets/ifes-cachoeiro.png" alt="Instituto Federal do Espírito Santo, Campus Cachoeiro de Itapemirim">
+        <span class="marca">Redes de Computadores II · Aula 16</span>
+        <h1>DHCP: o IP que <span class="accent">chega sozinho</span></h1>
+        <p>Rafael Silva Guimarães · 2027</p>
+    </div>
+</section>
+
+<!-- === SLIDE 2 === -->
+<section>
+    <div class="slide-main">
+        <h2>O que a VM <span class="accent">recebe</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-recebe" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 3 === -->
+<section>
+    <div class="slide-main">
+        <h2>DORA em quatro <span class="accent">mensagens</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-dora" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 4 === -->
+<section>
+    <div class="slide-main">
+        <h2>Sem IP, só dá para <span class="accent">gritar</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-broadcast" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 5 === -->
+<section>
+    <div class="slide-main">
+        <h2>Capture o DHCP do <span class="accent">Ifes</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-captura" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 6 === -->
+<section>
+    <div class="slide-main">
+        <h2>Lendo a <span class="accent">captura</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-leitura" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 7 === -->
+<section>
+    <div class="slide-main">
+        <h2>A concessão tem <span class="accent">prazo</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-lease" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 8 === -->
+<section>
+    <div class="slide-main">
+        <h2>Dois DHCP na mesma <span class="accent">rede</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-dois" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 9 === -->
+<section>
+    <div class="slide-main">
+        <h2>Uma rede só da <span class="accent">dupla</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-rede" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 10 === -->
+<section>
+    <div class="slide-main">
+        <h2>IP fixo no <span class="accent">servidor</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-fixo" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 11 === -->
+<section>
+    <div class="slide-main">
+        <h2>O dhcpd numa <span class="accent">imagem</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-imagem" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 12 === -->
+<section>
+    <div class="slide-main">
+        <h2>A configuração do <span class="accent">dhcpd</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-conf" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 13 === -->
+<section>
+    <div class="slide-main">
+        <h2>O dhcpd na rede do <span class="accent">host</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-compose" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 14 === -->
+<section>
+    <div class="slide-main">
+        <h2>Subir e entregar o <span class="accent">IP</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-sobe" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 15 === -->
+<section>
+    <div class="slide-main">
+        <h2>Reserva: sempre o mesmo <span class="accent">IP</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-reserva" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 16 === -->
+<section>
+    <div class="slide-main">
+        <h2>Quando ninguém recebe <span class="accent">IP</span></h2>
+        <!-- @MIRA:SIZE 3/10 -->
+        <div class="anim-stage"><svg id="stage-erros" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </div>
+</section>
+
+<!-- === SLIDE 17 · ENCERRAMENTO: atividade === -->
+<section>
+    <div class="anim-stage"><svg id="stage-fim" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="slide-centro">
+        <span class="marca">Atividade da aula</span>
+        <h2>O DHCP da <span class="accent">dupla</span></h2>
+        <p>Capture o DORA do Ifes na enp0s3. Depois monte a rede interna da dupla, suba o isc-dhcp-server no servidor e faça a VM do colega receber um IP de 192.168.50.100 a 192.168.50.150.</p>
+        <p class="passos">Desafio: <strong>reserve um IP fixo pelo MAC do colega</strong></p>
+    </div>
+</section>
+<script>
+/* ==============================================================
+   Animações do deck. Cada cena é uma função de `ms` (sem estado
+   acumulado), então Replay, reentrada e loop nunca deixam dois
+   atores correndo juntos: o regente zera o relógio e o quadro é
+   recalculado do zero.
+   ============================================================== */
+(function () {
+    'use strict';
+
+    function cor(nome, reserva) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+        return v || reserva;
+    }
+    var COR = {
+        marca: cor('--mira-primary', '#FF904D'),
+        acento: cor('--mira-accent-2', '#FFC766'),
+        tinta: cor('--mira-text', '#ffffff'),
+        suave: cor('--mira-text-soft', N(.7)),
+        fraco: cor('--mira-text-softer', N(.5)),
+        linha: cor('--mira-card-border', N(.1)),
+        vidro: cor('--mira-card-bg', N(.05)),
+        fundo: cor('--mira-bg', '#000000')
+    };
+    /* neutro: a cor do texto do tema com alfa, para servir em fundo claro e escuro */
+    var RGB_TINTA = (function () { var c = d3.color(COR.tinta); return c ? c.r + ',' + c.g + ',' + c.b : '255,255,255'; })();
+    function N(a) { return 'rgba(' + RGB_TINTA + ',' + a + ')'; }
+    var MONO = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+    function reger(svgId, quadro) {
+        var svg = document.getElementById(svgId);
+        var slide = svg && svg.closest('section');
+        if (!slide || typeof IntersectionObserver !== 'function') {
+            d3.timer(function (ms) { quadro(ms); });
+            return;
+        }
+        var relogio = null, visivel = false;
+        d3.timer(function (ms) {
+            if (!visivel) { quadro(0); return; }
+            if (relogio === null) relogio = ms;
+            quadro(ms - relogio);
+        });
+        new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (e) {
+                if (e.isIntersecting === visivel) return;
+                visivel = e.isIntersecting;
+                relogio = null;
+            });
+        }, { threshold: 0.6 }).observe(slide);
+    }
+
+    function palco(svgId) {
+        var svg = d3.select('#' + svgId);
+        if (svg.empty()) return null;
+        var caixa = svg.node().closest('.anim-stage');
+        var secao = caixa && caixa.closest ? caixa.closest('section') : null;
+        var titulo = secao && secao.querySelector
+            ? secao.querySelector('.slide-main h2, .slide-main h1')
+            : null;
+        var RESPIRO = 18;
+        var F = { W: 960, H: 460, topo: 0, alturaUtil: 460 };
+        F.vy = function (k) { return F.topo + F.alturaUtil * k; };
+        function casar() {
+            var r = caixa.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) F.H = Math.round(F.W * r.height / r.width);
+            svg.attr('viewBox', '0 0 ' + F.W + ' ' + F.H);
+            F.topo = 0;
+            if (titulo && titulo.getBoundingClientRect && r.height > 0) {
+                var t = titulo.getBoundingClientRect();
+                var basePx = Math.max(0, (t.bottom || 0) - (r.top || 0));
+                F.topo = Math.round(F.H * basePx / r.height) + RESPIRO;
+                F.topo = Math.min(F.topo, Math.round(F.H * 0.40));
+            }
+            /* respeita a área segura de baixo (50px do .slide-main) */
+            F.alturaUtil = F.H - F.topo - Math.round(F.H * 0.05);
+            if (caixa.style && caixa.style.setProperty) {
+                caixa.style.setProperty('--mira-titulo-h', F.topo + 'px');
+            }
+        }
+        casar();
+        window.addEventListener('resize', casar);
+        svg.selectAll('*').remove();
+        return { svg: svg, F: F };
+    }
+
+    /* ---------- utilitários ---------- */
+    function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function fa(t, a, b) { return cl((t - a) / (b - a)); }      /* progresso 0..1 da janela [a,b] */
+    function lp(a, b, k) { return a + (b - a) * k; }
+    var eO = d3.easeQuadOut, eI = d3.easeQuadIn, eIO = d3.easeQuadInOut, eS = d3.easeSinInOut;
+    function semente(s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+    function txt(g, o) {
+        return g.append('text').attr('x', o.x || 0).attr('y', o.y || 0)
+            .attr('text-anchor', o.a || 'middle').attr('dominant-baseline', 'middle')
+            .attr('font-size', o.s || 14).attr('font-weight', o.w || 600)
+            .attr('font-family', o.f || 'inherit').attr('fill', o.c || COR.tinta)
+            .attr('letter-spacing', o.ls || 0).text(o.t || '');
+    }
+    /* ponto ao longo de uma polilinha, por fração do comprimento total */
+    function naPolilinha(pts, k) {
+        var seg = [], tot = 0;
+        for (var i = 1; i < pts.length; i++) {
+            var l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            seg.push(l); tot += l;
+        }
+        var alvo = cl(k) * tot;
+        for (var j = 0; j < seg.length; j++) {
+            if (alvo <= seg[j] || j === seg.length - 1) {
+                var u = seg[j] ? cl(alvo / seg[j]) : 0;
+                return { x: lp(pts[j].x, pts[j + 1].x, u), y: lp(pts[j].y, pts[j + 1].y, u) };
+            }
+            alvo -= seg[j];
+        }
+        return pts[pts.length - 1];
+    }
+    /* monta a cena e a remonta no resize; o quadro devolvido é regido pelo slide */
+    function cena(id, montar) {
+        var p = palco(id); if (!p) return;
+        var q = montar(p.svg, p.F);
+        window.addEventListener('resize', function () { p.svg.selectAll('*').remove(); q = montar(p.svg, p.F); });
+        reger(id, function (ms) { q(ms); });
+    }
+
+
+    /* ---------- peças comuns deste deck ---------- */
+    /* equipamento: caixa com o nome; roteador em pílula na cor da marca */
+    function equip(g, x, y, nome, o) {
+        o = o || {};
+        var w = o.w || 92, h = o.h || 54, rt = nome.charAt(0) === 'r';
+        var e = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        e.append('rect').attr('class', 'corpo').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h)
+            .attr('rx', rt ? h / 2 : 10).attr('fill', COR.fundo)
+            .attr('stroke', rt ? COR.marca : N(.45)).attr('stroke-width', 2.5);
+        txt(e, { y: 1, s: o.s || 20, w: 800, f: MONO, c: rt ? COR.marca : COR.tinta, t: nome });
+        return e;
+    }
+    /* texto sendo digitado: mostra a fração k da string */
+    function digitar(el, s, k) { el.text(s.slice(0, Math.round(s.length * cl(k)))); }
+    /* painel de terminal */
+    function terminal(g, x, y, w, h, titulo) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12)
+            .attr('fill', N(.05)).attr('stroke', N(.25));
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 26).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) {
+            g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 13).attr('r', 4).attr('fill', N(.25));
+        });
+        txt(g, { x: x + w / 2, y: y + 13, s: 12, w: 600, c: COR.fraco, t: titulo });
+    }
+
+    /* ---------- peças do decks 07 e 08 ---------- */
+    function pacote(g, rot, cor) {
+        var p = g.append('g'), w = rot.length * 7.8 + 22;
+        p.append('rect').attr('x', -w / 2).attr('y', -13).attr('width', w).attr('height', 26).attr('rx', 13).attr('fill', cor || COR.marca);
+        txt(p, { y: 1, s: 12, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return p;
+    }
+    function ir(el, x, y, s) { el.attr('transform', 'translate(' + x + ',' + y + ')' + (s ? ' scale(' + s + ')' : '')); }
+    function caixa(g, x, y, w, h, o) {
+        o = o || {};
+        return g.append('rect').attr('x', x - w / 2).attr('y', y - h / 2).attr('width', w).attr('height', h).attr('rx', o.rx || 10)
+            .attr('fill', o.fill || COR.fundo).attr('stroke', o.stroke || N(.35)).attr('stroke-width', o.sw || 2);
+    }
+    /* bloco de código com destaque por linha; colore strings e palavras-chave */
+    var KW = /^(import|while|True|def|for|in|return|from)$/;
+    function codigo(g, x, y, w, h, titulo, linhas) {
+        terminal(g, x, y, w, h, titulo);
+        var passo = Math.min(28, (h - 50) / linhas.length), y0 = y + 44;
+        var barra = g.append('rect').attr('x', x + 6).attr('width', w - 12).attr('height', passo - 2).attr('rx', 5).attr('fill', COR.marca).attr('opacity', 0);
+        linhas.forEach(function (l, i) {
+            var yy = y0 + i * passo;
+            txt(g, { x: x + 24, y: yy, a: 'end', s: 11, w: 600, f: MONO, c: COR.fraco, t: String(i + 1) });
+            var e = g.append('text').attr('x', x + 34).attr('y', yy).attr('dominant-baseline', 'middle').attr('font-family', MONO)
+                .attr('font-size', 12.5).attr('font-weight', 600).style('white-space', 'pre');
+            l.split(/("[^"]*")/).forEach(function (parte) {
+                if (!parte) return;
+                if (parte.charAt(0) === '"') { e.append('tspan').attr('fill', COR.acento).text(parte); return; }
+                parte.split(/(\b\w+\b)/).forEach(function (p) {
+                    if (p) e.append('tspan').attr('fill', KW.test(p) ? COR.marca : COR.tinta).attr('font-weight', KW.test(p) ? 800 : 600).text(p);
+                });
+            });
+        });
+        return { foco: function (i, k) { barra.attr('opacity', i < 0 ? 0 : .18 * (k === undefined ? 1 : k)).attr('y', y0 + i * passo - passo / 2 + 1); } };
+    }
+    /* qual linha está em foco no instante c: lista de [inicio, linha] */
+    function linhaEm(c, roteiro) { var l = -1; roteiro.forEach(function (r) { if (c >= r[0]) l = r[1]; }); return l; }
+    function linhaTerm(g, x, y, s) {
+        var e = g.append('text').attr('x', x).attr('y', y).attr('dominant-baseline', 'middle').attr('font-family', MONO).attr('font-size', s || 12.5).attr('font-weight', 600).style('white-space', 'pre');
+        return { el: e, p: e.append('tspan').attr('fill', COR.marca), c: e.append('tspan').attr('fill', COR.tinta) };
+    }
+
+    function hostComPorta(g, F, x0, x1, y0, y1, porta) {
+        g.append('rect').attr('x', x0).attr('y', y0).attr('width', x1 - x0).attr('height', y1 - y0).attr('rx', 16).attr('fill', N(.04)).attr('stroke', N(.35)).attr('stroke-width', 2);
+        txt(g, { x: (x0 + x1) / 2, y: y0 + 18, s: 12, w: 700, f: MONO, c: COR.suave, t: 'Ubuntu · 127.0.0.1' });
+        var yp = (y0 + y1) / 2;
+        var slot = g.append('rect').attr('x', x0 - 10).attr('y', yp - 18).attr('width', 20).attr('height', 36).attr('rx', 4).attr('fill', COR.fundo).attr('stroke', N(.45)).attr('stroke-width', 2);
+        var rot = txt(g, { x: x0 - 16, y: yp - 30, a: 'start', s: 12, w: 800, f: MONO, c: COR.marca, t: ':' + porta });
+        return { slot: slot, rot: rot, yp: yp };
+    }
+    function socketIcone(g, rot) {
+        var s = g.append('g');
+        s.append('rect').attr('x', -60).attr('y', -20).attr('width', 120).attr('height', 40).attr('rx', 20).attr('fill', COR.marca);
+        txt(s, { y: 1, s: 13, w: 800, f: MONO, c: COR.fundo, t: rot });
+        return s;
+    }
+
+    function some(c, a, b) { return 1 - fa(c, a, b); }
+    function viaja(el, c, a, b, x0, y0, x1, y1, arco) {
+        var k = fa(c, a, b), e = eIO(k);
+        el.attr('opacity', k > 0 && k < 1 ? 1 : 0); ir(el, lp(x0, x1, e), lp(y0, y1, e) - Math.sin(Math.PI * e) * (arco || 0));
+        return k;
+    }
+    /* ---------- peças do deck 10 ---------- */
+    function tubo(g, x0, y0, x1, y1) {
+        var t = g.append('g');
+        var a = t.append('line').attr('stroke', COR.marca).attr('stroke-width', 14).attr('stroke-linecap', 'round').attr('opacity', .16);
+        var b = t.append('line').attr('stroke', COR.marca).attr('stroke-width', 2).attr('stroke-dasharray', '6 5');
+        return {
+            g: t, mostra: function (k) {
+                var x = lp(x0, x1, cl(k)), y = lp(y0, y1, cl(k));
+                [a, b].forEach(function (l) { l.attr('x1', x0).attr('y1', y0).attr('x2', x).attr('y2', y); });
+                t.attr('opacity', k > 0 ? 1 : 0);
+            }
+        };
+    }
+    function chip(g, x, y, w, rot, cor, s) {
+        var cg = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        cg.append('rect').attr('x', -w / 2).attr('y', -17).attr('width', w).attr('height', 34).attr('rx', 17).attr('fill', COR.fundo).attr('stroke', cor || COR.marca).attr('stroke-width', 2);
+        txt(cg, { y: 1, s: s || 13, w: 800, f: MONO, c: cor || COR.marca, t: rot });
+        return cg;
+    }
+    /* sessão de terminal: linhas [prompt, texto, início, cor]; com prompt o texto é digitado */
+    function sessao(g, x, y, w, h, titulo, L, s) {
+        terminal(g, x, y, w, h, titulo);
+        s = s || 13;
+        var dy = s * 1.75;
+        var it = L.map(function (l, i) {
+            var lt = linhaTerm(g, x + 14, y + 44 + i * dy, s);
+            lt.p.text(l[0]); if (l[3]) lt.c.attr('fill', l[3]);
+            return { lt: lt, s: l[1], t: l[2], dur: l[0] ? Math.max(.5, l[1].length * .045) : .05 };
+        });
+        return function (c, sai) {
+            it.forEach(function (o) {
+                digitar(o.lt.c, o.s, fa(c, o.t, o.t + o.dur));
+                o.lt.el.attr('opacity', (c >= o.t ? 1 : 0) * (1 - (sai || 0)));
+            });
+        };
+    }
+    function pt(x, y) { return { x: x, y: y }; }
+    /* pacote ao longo de uma polilinha na janela [a,b] */
+    function anda(el, c, a, b, pts) {
+        var k = fa(c, a, b);
+        el.attr('opacity', k > 0 && k < 1 ? 1 : 0);
+        var p = naPolilinha(pts, eIO(k)); ir(el, p.x, p.y);
+    }
+    function nota(g, x, y, t, o) {
+        o = o || {};
+        return txt(g, { x: x, y: y, a: o.a, s: o.s || 14, w: o.w || 800, c: o.c || COR.marca, t: t });
+    }
+    function vm(g, x, y, nome, sub, cor, w) {
+        caixa(g, x, y, w || 150, 54, { stroke: cor || N(.45), sw: 2.5 });
+        txt(g, { x: x, y: y - 9, s: 13.5, w: 800, c: cor || COR.tinta, t: nome });
+        return txt(g, { x: x, y: y + 12, s: 11.5, w: 700, f: MONO, c: COR.suave, t: sub });
+    }
+    function nav(g, x, y, w, h, url) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 2);
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 36).attr('rx', 12).attr('fill', N(.08));
+        [0, 1, 2].forEach(function (i) { g.append('circle').attr('cx', x + 16 + i * 14).attr('cy', y + 18).attr('r', 4).attr('fill', N(.25)); });
+        g.append('rect').attr('x', x + 64).attr('y', y + 7).attr('width', w - 76).attr('height', 22).attr('rx', 11).attr('fill', COR.fundo).attr('stroke', N(.2));
+        var u = txt(g, { x: x + 76, y: y + 18, a: 'start', s: 12, w: 700, f: MONO, c: COR.tinta, t: url || '' });
+        return { url: u, x: x + 16, y: y + 50, w: w - 32, h: h - 60 };
+    }
+    function editor(g, x, y, w, h, nome) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 2);
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 34).attr('rx', 12).attr('fill', N(.08));
+        txt(g, { x: x + w - 14, y: y + 17, a: 'end', s: 11.5, w: 600, c: COR.fraco, t: 'Editor de Texto' });
+        return txt(g, { x: x + 14, y: y + 17, a: 'start', s: 12.5, w: 800, c: COR.tinta, t: nome });
+    }
+    function marcaBloco(g, x, y0, y1, rot, cor) {
+        var m = g.append('g');
+        m.append('path').attr('d', 'M' + x + ',' + y0 + ' h8 V' + y1 + ' h-8').attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 2.5);
+        txt(m, { x: x + 16, y: (y0 + y1) / 2, a: 'start', s: 13, w: 800, c: cor, t: rot });
+        return m;
+    }
+    /* envelope flat */
+    /* contêiner flat: caixa com nervuras, centrada em (x,y) */
+    function caixote(g, x, y, w, h, nome, cor, s) {
+        var c = g.append('g').attr('transform', 'translate(' + x + ',' + y + ')');
+        c.append('rect').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h).attr('rx', 6).attr('fill', COR.fundo);
+        var r = c.append('rect').attr('x', -w / 2).attr('y', -h / 2).attr('width', w).attr('height', h).attr('rx', 6).attr('fill', N(.05)).attr('stroke', cor || COR.marca).attr('stroke-width', 2.5);
+        for (var i = -w / 2 + 12; i < w / 2 - 6; i += 12) c.append('line').attr('x1', i).attr('x2', i).attr('y1', -h / 2 + 5).attr('y2', h / 2 - 5).attr('stroke', N(.08)).attr('stroke-width', 2);
+        var t = nome ? txt(c, { y: 0, s: s || 13, w: 800, f: MONO, c: cor || COR.marca, t: nome }) : null;
+        return { g: c, r: r, t: t };
+    }
+    function quadro(g, x, y, w, h, rot, cor) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 14).attr('fill', N(.025)).attr('stroke', cor || N(.35)).attr('stroke-width', 2);
+        return txt(g, { x: x + 12, y: y + 16, a: 'start', s: 12, w: 800, c: cor || COR.suave, t: rot });
+    }
+    function tabelaErros(svg, F, R, ciclo) {
+        var g = svg.append('g');
+        [['erro', .03], ['causa', .45], ['resolva', .82]].forEach(function (h) { txt(g, { x: F.W * h[1], y: F.vy(.05), a: h[0] === 'resolva' ? 'middle' : 'start', s: 12, w: 800, c: COR.suave, t: h[0] }); });
+        var passo = (F.vy(.99) - F.vy(.1)) / R.length;
+        var rows = R.map(function (r, i) {
+            var y = F.vy(.1) + passo * (i + .5), rg = g.append('g');
+            var luz = rg.append('rect').attr('x', F.W * .015).attr('y', y - passo / 2 + 4).attr('width', F.W * .97).attr('height', passo - 8).attr('rx', 10).attr('fill', COR.acento).attr('opacity', 0);
+            txt(rg, { x: F.W * .03, y: y, a: 'start', s: 12, w: 800, f: MONO, c: COR.acento, t: r[0] });
+            txt(rg, { x: F.W * .45, y: y, a: 'start', s: 13.5, w: 700, c: COR.tinta, t: r[1] });
+            chip(rg, F.W * .82, y, F.W * .3, r[2], COR.marca, 12);
+            return { g: rg, luz: luz };
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % ciclo, sai = fa(c, ciclo - .6, ciclo - .05);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            rows.forEach(function (r, i) {
+                var s = .6 + i * 2.4;
+                r.g.attr('opacity', fa(c, s, s + .4));
+                r.luz.attr('opacity', .08 * Math.sin(Math.PI * fa(c, s, s + 2.4)));
+            });
+        };
+    }
+
+
+    /* cilindro de volume */
+    function cilindro(g, x, y, rx, hv, rot, cor) {
+        var c = g.append('g');
+        c.append('path').attr('d', 'M' + (x - rx) + ',' + (y - hv / 2) + ' v' + hv + ' a' + rx + ',' + (rx * .22) + ' 0 0 0 ' + 2 * rx + ',0 v' + -hv).attr('fill', COR.fundo).attr('stroke', cor || COR.marca).attr('stroke-width', 2.5);
+        c.append('ellipse').attr('cx', x).attr('cy', y - hv / 2).attr('rx', rx).attr('ry', rx * .22).attr('fill', N(.06)).attr('stroke', cor || COR.marca).attr('stroke-width', 2.5);
+        txt(c, { x: x, y: y + 6, s: 12, w: 800, f: MONO, c: cor || COR.marca, t: rot });
+        return c;
+    }
+    /* editor com linhas de código prontas; devolve os textos */
+    function codigoEd(g, x, y, w, h, nome, L, s, dy) {
+        var tit = editor(g, x, y, w, h, nome);
+        var lin = L.map(function (l, i) {
+            return txt(g, { x: x + 14, y: y + 54 + i * dy, a: 'start', s: s, w: 700, f: MONO, c: COR.tinta, t: l }).style('white-space', 'pre');
+        });
+        return { tit: tit, lin: lin, y: function (i) { return y + 54 + i * dy; } };
+    }
+
+
+    var MAC_A = '08:00:27:3a:5c:11', MAC_B = '08:00:27:9d:41:e2';
+    /* janela genérica de configurações com barra de título */
+    function janela(g, x, y, w, h, titulo) {
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('rx', 12).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 2);
+        g.append('rect').attr('x', x).attr('y', y).attr('width', w).attr('height', 36).attr('rx', 12).attr('fill', N(.08));
+        txt(g, { x: x + w / 2, y: y + 18, s: 12.5, w: 800, c: COR.tinta, t: titulo });
+    }
+    /* diagrama de sequência: duas linhas de vida e setas que se desenham */
+    function sequencia(g, xa, xb, y0, y1, rotA, rotB) {
+        vm(g, xa, y0, rotA[0], rotA[1], N(.45), 160);
+        vm(g, xb, y0, rotB[0], rotB[1], COR.marca, 160);
+        [xa, xb].forEach(function (x) { g.append('line').attr('x1', x).attr('x2', x).attr('y1', y0 + 28).attr('y2', y1).attr('stroke', N(.3)).attr('stroke-width', 2).attr('stroke-dasharray', '4 4'); });
+    }
+    function seta(g, x0, x1, y, rot, sub, cor) {
+        var sg = g.append('g');
+        var l = sg.append('line').attr('x1', x0).attr('y1', y).attr('y2', y).attr('stroke', cor).attr('stroke-width', 3);
+        var cab = sg.append('path').attr('fill', cor);
+        var r = txt(sg, { x: (x0 + x1) / 2, y: y - 14, s: 15, w: 800, c: cor, t: rot });
+        var s2 = txt(sg, { x: (x0 + x1) / 2, y: y + 16, s: 11, w: 700, f: MONO, c: COR.suave, t: sub });
+        return {
+            g: sg, k: function (k) {
+                var x = lp(x0, x1, k), d = x1 > x0 ? 1 : -1;
+                l.attr('x2', x); cab.attr('d', 'M' + x + ',' + y + ' l' + (-10 * d) + ',-6 v12 z').attr('opacity', k > 0 ? 1 : 0);
+                sg.attr('opacity', k > 0 ? 1 : 0); r.attr('opacity', fa(k, .5, 1)); s2.attr('opacity', fa(k, .7, 1));
+            }
+        };
+    }
+
+    /* ==========================================================
+       1 e 17. CAPA: DISCOVER sai em broadcast, ACK volta
+       ========================================================== */
+    function montarCapa(svg, F) {
+        var g = svg.append('g'), y = F.H * .84, xa = F.W * .3, xb = F.W * .7;
+        g.append('line').attr('x1', xa + 80).attr('x2', xb - 80).attr('y1', y).attr('y2', y).attr('stroke', N(.25)).attr('stroke-width', 3);
+        var ip = vm(g, xa, y, 'VM nova', '0.0.0.0', N(.45));
+        vm(g, xb, y, 'servidor DHCP', 'UDP 67', COR.marca, 160);
+        var P = [['DISCOVER', COR.acento, 0], ['OFFER', COR.marca, 1], ['REQUEST', COR.acento, 0], ['ACK', COR.marca, 1]].map(function (p) { return { el: pacote(g, p[0], p[1]), volta: p[2] }; });
+        return function (ms) {
+            var t = ms / 1000, c = t % 12;
+            g.attr('opacity', .6 * fa(t, 0, 1));
+            P.forEach(function (p, i) {
+                var s = .6 + i * 1.8;
+                if (p.volta) viaja(p.el, c, s, s + 1.3, xb - 90, y + 26, xa + 90, y + 26, -10);
+                else viaja(p.el, c, s, s + 1.3, xa + 90, y - 26, xb - 90, y - 26, 10);
+            });
+            ip.text(c >= 7.4 && c < 11.4 ? '192.168.0.21' : '0.0.0.0');
+        };
+    }
+
+    /* ==========================================================
+       2. O QUE A VM RECEBE
+       Ciclo 16 s, sereno, repouso 12 a 15,4 s.
+       ========================================================== */
+    function montarRecebe(svg, F) {
+        var g = svg.append('g'), xa = F.W * .16, xs = F.W * .84, y = F.vy(.22);
+        var ip = vm(g, xa, y, 'sua VM', 'sem IP', N(.45), 170);
+        vm(g, xs, y, 'servidor DHCP', 'da rede do Ifes', COR.marca, 170);
+        g.append('line').attr('x1', xa + 88).attr('x2', xs - 88).attr('y1', y).attr('y2', y).attr('stroke', N(.25)).attr('stroke-width', 2);
+        var IT = [['endereço IP', '192.168.0.21'], ['máscara', '255.255.255.0'], ['gateway', '192.168.0.1'], ['servidor DNS', '192.168.0.1'], ['prazo (lease)', '86400 s = 1 dia']];
+        var cards = IT.map(function (it, i) {
+            var cx = F.W * (.1 + i * .2), cy = F.vy(.62), cg = g.append('g');
+            caixa(cg, cx, cy, F.W * .18, 74, { stroke: COR.marca });
+            txt(cg, { x: cx, y: cy - 14, s: 13, w: 800, c: COR.marca, t: it[0] });
+            txt(cg, { x: cx, y: cy + 14, s: 12, w: 800, f: MONO, c: COR.tinta, t: it[1] });
+            return cg;
+        });
+        var pk = g.append('g');
+        pk.append('rect').attr('x', -70).attr('y', -16).attr('width', 140).attr('height', 32).attr('rx', 8).attr('fill', COR.marca);
+        txt(pk, { s: 12, w: 800, c: COR.fundo, t: 'o pacote de configuração' });
+        var n = nota(g, F.W / 2, F.vy(.88), 'sem DHCP, alguém teria de digitar tudo isso em cada máquina do campus', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            var k = eIO(fa(c, .8, 3.0));
+            pk.attr('opacity', k > 0 && k < 1 ? 1 : 0).attr('transform', 'translate(' + lp(xs - 110, xa + 110, k) + ',' + (y - 34) + ')');
+            ip.text(c >= 3.0 ? '192.168.0.21' : 'sem IP');
+            cards.forEach(function (cg, i) { cg.attr('opacity', fa(c, 3.4 + i * 1.2, 3.8 + i * 1.2)); });
+            n.attr('opacity', fa(c, 10.2, 10.6));
+        };
+    }
+
+    /* ==========================================================
+       3. DORA EM QUATRO MENSAGENS
+       Ciclo 18 s, sereno, repouso 13,6 a 17,4 s.
+       ========================================================== */
+    function montarDora(svg, F) {
+        var g = svg.append('g'), xa = F.W * .2, xb = F.W * .68, y0 = F.vy(.04), y1 = F.vy(.95);
+        sequencia(g, xa, xb, y0, y1, ['cliente', 'VM sem IP'], ['servidor DHCP', '192.168.0.1']);
+        var M = [['D · Discover', 'tem algum DHCP aí?', 0], ['O · Offer', 'ofereço 192.168.0.21', 1], ['R · Request', 'quero o 192.168.0.21', 0], ['A · Ack', 'é seu por 1 dia', 1]];
+        var S = M.map(function (m, i) { var y = F.vy(.26 + i * .19); return seta(g, m[2] ? xb : xa, m[2] ? xa : xb, y, m[0], m[1], m[2] ? COR.marca : COR.acento); });
+        var L = ['D', 'O', 'R', 'A'].map(function (l, i) {
+            var lg = g.append('g').attr('transform', 'translate(' + F.W * .88 + ',' + F.vy(.26 + i * .19) + ')');
+            lg.append('circle').attr('r', 22).attr('fill', i % 2 ? COR.marca : COR.acento);
+            txt(lg, { s: 20, w: 800, c: COR.fundo, t: l });
+            return lg;
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            S.forEach(function (s, i) { var a = .8 + i * 2.6; s.k(eIO(fa(c, a, a + 1.4))); L[i].attr('opacity', fa(c, a + 1.4, a + 1.8)); });
+        };
+    }
+
+    /* ==========================================================
+       4. SEM IP, SÓ DÁ PARA GRITAR (broadcast)
+       Ciclo 16 s, sereno, repouso 12 a 15,4 s.
+       ========================================================== */
+    function montarBroadcast(svg, F) {
+        var g = svg.append('g'), xs = F.W * .5, ys = F.vy(.45);
+        caixa(g, xs, ys, 120, 40, { stroke: N(.5) });
+        txt(g, { x: xs, y: ys + 1, s: 13, w: 800, c: COR.tinta, t: 'switch' });
+        var M = [['VM nova', '0.0.0.0 : 68', .14, .14, 1], ['PC do lab', '192.168.0.40', .86, .14, 0], ['impressora', '192.168.0.50', .14, .8, 0], ['servidor DHCP', '192.168.0.1 : 67', .86, .8, 2]];
+        var ondas = [], P = [];
+        M.forEach(function (m) {
+            var x = F.W * m[2], y = F.vy(m[3]);
+            g.append('line').attr('x1', x).attr('y1', y).attr('x2', xs).attr('y2', ys).attr('stroke', N(.25)).attr('stroke-width', 2).lower();
+            vm(g, x, y, m[0], m[1], m[4] === 2 ? COR.marca : N(.45), 170);
+            if (m[4] === 0) { var ig = txt(g, { x: x, y: y + 44, s: 12, w: 700, c: COR.suave, t: 'não é comigo: descarta' }); ondas.push(ig); }
+        });
+        var src = [F.W * .14, F.vy(.14)];
+        var dest = M.slice(1).map(function (m) { return [F.W * m[2], F.vy(m[3])]; });
+        var p0 = pacote(g, 'para 255.255.255.255', COR.acento);
+        var cop = dest.map(function () { return pacote(g, 'DISCOVER', COR.acento); });
+        var resp = txt(g, { x: F.W * .86, y: F.vy(.8) - 46, s: 13, w: 800, c: COR.marca, t: 'só eu respondo' });
+        var n1 = nota(g, F.W / 2, F.vy(.97), 'UDP: cliente na porta 68, servidor na porta 67', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(p0, c, .8, 2.4, src[0] + 30, src[1] + 30, xs - 20, ys - 20, 0);
+            cop.forEach(function (p, i) { viaja(p, c, 2.8, 4.6, xs, ys, dest[i][0], dest[i][1] - (i === 2 ? 30 : 30), 0); });
+            ondas.forEach(function (o) { o.attr('opacity', fa(c, 4.8, 5.2)); });
+            resp.attr('opacity', fa(c, 5.8, 6.2));
+            n1.attr('opacity', fa(c, 8.0, 8.4));
+        };
+    }
+
+    /* ==========================================================
+       5. CAPTURE O DHCP DO IFES
+       Ciclo 20 s, sereno, repouso 15,6 a 19,4 s.
+       ========================================================== */
+    function montarCaptura(svg, F) {
+        var g = svg.append('g'), w = F.W * .67, s = 11;
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(.7) - F.vy(0), 'terminal · VM da Ana', [
+            ['$ ', 'sudo tcpdump -n -i enp0s3 port 67 or port 68', .4],
+            ['', 'listening on enp0s3, link-type EN10MB (Ethernet)', 2.6, COR.suave],
+            ['', '0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from ' + MAC_A, 6.0],
+            ['', '192.168.0.1.67 > 192.168.0.21.68: BOOTP/DHCP, Reply', 7.4, COR.marca],
+            ['', '0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from ' + MAC_A, 8.8],
+            ['', '192.168.0.1.67 > 192.168.0.21.68: BOOTP/DHCP, Reply', 10.2, COR.marca]], s);
+        var yy = function (i) { return F.vy(0) + 44 + i * s * 1.75; };
+        var TP = ['← Discover', '← Offer', '← Request', '← Ack'].map(function (tp, i) { return txt(g, { x: F.W * .59, y: yy(i + 2), a: 'start', s: 12, w: 800, c: i % 2 ? COR.marca : COR.acento, t: tp }); });
+        var x0 = F.W * .7, wj = F.W * .285;
+        janela(g, x0, F.vy(0), wj, F.vy(.5) - F.vy(0), 'Configurações › Rede');
+        txt(g, { x: x0 + 16, y: F.vy(0) + 64, a: 'start', s: 13, w: 800, c: COR.tinta, t: 'Cabeada' });
+        var sw = g.append('rect').attr('x', x0 + wj - 60).attr('y', F.vy(0) + 54).attr('width', 40).attr('height', 20).attr('rx', 10);
+        var bola = g.append('circle').attr('cy', F.vy(0) + 64).attr('r', 8).attr('fill', COR.fundo);
+        var est = txt(g, { x: x0 + 16, y: F.vy(0) + 92, a: 'start', s: 11.5, w: 700, f: MONO, c: COR.suave });
+        var n1 = nota(g, F.W * .842, F.vy(.6), '1. deixe o tcpdump ouvindo', { s: 12.5, c: COR.tinta, w: 700 });
+        var n2 = nota(g, F.W * .842, F.vy(.67), '2. desligue e ligue a Cabeada', { s: 12.5, c: COR.tinta, w: 700 });
+        var n3 = nota(g, F.W / 2, F.vy(.82), 'sem -v o tcpdump só diz Request e Reply: o tipo da mensagem vem no próximo slide', { s: 13 });
+        var n4 = nota(g, F.W / 2, F.vy(.9), 'viu só Request e Reply? a VM pediu de novo o IP que já tinha (sem Discover e Offer)', { s: 12.5, c: COR.suave, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 20, sai = fa(c, 19.4, 19.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            var lig = c < 3.8 || c >= 5.2, k = c < 3.8 ? 0 : c < 4.2 ? eIO(fa(c, 3.8, 4.2)) : c < 5.2 ? 1 : 1 - eIO(fa(c, 5.2, 5.6));
+            sw.attr('fill', lig && k < .5 ? COR.marca : N(.25)); bola.attr('cx', lp(x0 + wj - 30, x0 + wj - 50, k));
+            est.text(c < 3.8 || c >= 10.4 ? 'IPv4 192.168.0.21' : c < 5.2 ? 'desligada' : 'conectando...');
+            TP.forEach(function (tp, i) { tp.attr('opacity', fa(c, 6.4 + i * 1.4, 6.8 + i * 1.4)); });
+            n1.attr('opacity', fa(c, 2.8, 3.2)); n2.attr('opacity', fa(c, 3.4, 3.8));
+            n3.attr('opacity', fa(c, 12.0, 12.4)); n4.attr('opacity', fa(c, 13.2, 13.6));
+        };
+    }
+
+    /* ==========================================================
+       6. LENDO A CAPTURA (tcpdump -v, o Offer)
+       Ciclo 18 s, sereno, repouso 14 a 17,4 s.
+       ========================================================== */
+    function montarLeitura(svg, F) {
+        var g = svg.append('g'), w = F.W * .58, s = 11.5;
+        var L = [['$ ', 'sudo tcpdump -n -v -i enp0s3 port 67 or port 68', .4],
+                 ['', '192.168.0.1.67 > 192.168.0.21.68: BOOTP/DHCP, Reply', 2.6],
+                 ['', '  Your-IP 192.168.0.21', 2.7, COR.marca],
+                 ['', '  Client-Ethernet-Address ' + MAC_A, 2.8],
+                 ['', '  DHCP-Message (53), length 1: Offer', 2.9, COR.acento],
+                 ['', '  Server-ID (54), length 4: 192.168.0.1', 3.0],
+                 ['', '  Lease-Time (51), length 4: 86400', 3.1],
+                 ['', '  Subnet-Mask (1), length 4: 255.255.255.0', 3.2],
+                 ['', '  Default-Gateway (3), length 4: 192.168.0.1', 3.3],
+                 ['', '  Domain-Name-Server (6), length 4: 192.168.0.1', 3.4]];
+        var ses = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · VM da Ana', L, s);
+        var yy = function (i) { return F.vy(0) + 44 + i * s * 1.75; }, X = F.W * .015 + w + 8;
+        var B = [[2, 2, 'o IP oferecido', COR.marca], [3, 3, 'para qual placa (o MAC)', COR.tinta], [4, 4, 'o tipo: Offer', COR.acento], [5, 5, 'quem ofereceu', COR.tinta],
+                 [6, 6, 'o prazo: 1 dia', COR.marca], [7, 9, 'máscara, gateway e DNS', COR.marca]]
+            .map(function (b, i) { var m = marcaBloco(g, X, yy(b[0]) - 8, yy(b[1]) + 8, b[2], b[3]); m.t = 4.0 + i * 1.3; return m; });
+        var n = nota(g, X + 4, F.vy(.9), '08:00:27 = placa do VirtualBox', { s: 12, a: 'start', c: COR.suave, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ses(c);
+            B.forEach(function (b) { b.attr('opacity', fa(c, b.t, b.t + .4)); });
+            n.attr('opacity', fa(c, 12.4, 12.8));
+        };
+    }
+
+    /* ==========================================================
+       7. A CONCESSÃO TEM PRAZO
+       Ciclo 20 s, sereno, repouso 16 a 19,4 s.
+       ========================================================== */
+    function montarLease(svg, F) {
+        var g = svg.append('g'), x0 = F.W * .08, x1 = F.W * .92, y = F.vy(.38);
+        g.append('rect').attr('x', x0).attr('y', y - 14).attr('width', x1 - x0).attr('height', 28).attr('rx', 14).attr('fill', N(.06)).attr('stroke', N(.3));
+        var bar = g.append('rect').attr('x', x0).attr('y', y - 14).attr('height', 28).attr('rx', 14).attr('fill', COR.marca).attr('opacity', .8);
+        var X = function (k) { return lp(x0, x1, k); };
+        var M = [[0, 'ACK', '0 h', 'recebeu o IP'], [.5, 'T1 · 50%', '12 h', 'renova com o mesmo servidor'], [.875, 'T2 · 87,5%', '21 h', 'pede a qualquer servidor'], [1, 'fim', '24 h', 'sem resposta: perde o IP']];
+        var mk = M.map(function (m, i) {
+            var mg = g.append('g'), x = X(m[0]);
+            mg.append('line').attr('x1', x).attr('x2', x).attr('y1', y - 30).attr('y2', y + 30).attr('stroke', i === 3 ? COR.acento : COR.tinta).attr('stroke-width', 2);
+            txt(mg, { x: x, y: y - 44, s: 13, w: 800, c: i === 3 ? COR.acento : COR.marca, t: m[1] });
+            txt(mg, { x: x, y: y + 46, s: 12, w: 800, f: MONO, c: COR.tinta, t: m[2] });
+            txt(mg, { x: x, y: y + (i === 2 ? 86 : 66), s: 11.5, w: 600, c: COR.tinta, t: m[3], a: i === 0 ? 'start' : i === 3 ? 'end' : 'middle' });
+            return mg;
+        });
+        var xa = F.W * .25, xb = F.W * .75, ys = F.vy(.82);
+        vm(g, xa, ys, 'VM da Ana', '192.168.0.21', N(.45), 150);
+        vm(g, xb, ys, 'servidor DHCP', '192.168.0.1', COR.marca, 150);
+        var rq = pacote(g, 'REQUEST (direto, sem broadcast)', COR.acento), ak = pacote(g, 'ACK: mais 1 dia', COR.marca);
+        var n = nota(g, F.W / 2, F.vy(.66), 'na renovação a VM já tem IP: fala direto com o servidor', { s: 13.5 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 20, sai = fa(c, 19.4, 19.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            var k = c < 4.4 ? .5 * fa(c, .6, 4.4) : c < 7.8 ? .5 : .95 * fa(c, 8.4, 15.0);
+            bar.attr('width', (x1 - x0) * k);
+            mk.forEach(function (m, i) { m.attr('opacity', fa(c, [.4, 4.0, 14.4, 15.0][i], [.8, 4.4, 14.8, 15.4][i])); });
+            viaja(rq, c, 4.8, 6.2, xa + 80, ys - 28, xb - 80, ys - 28, 0);
+            viaja(ak, c, 6.6, 7.8, xb - 80, ys + 28, xa + 80, ys + 28, 0);
+            n.attr('opacity', fa(c, 5.4, 5.8));
+        };
+    }
+
+    /* ==========================================================
+       8. DOIS DHCP NA MESMA REDE
+       Ciclo 18 s, sereno, repouso 14 a 17,4 s.
+       ========================================================== */
+    function montarDois(svg, F) {
+        var g = svg.append('g'), xc = F.W * .16, yc = F.vy(.45);
+        var ip = vm(g, xc, yc, 'PC do lab', 'pedindo IP', N(.45), 160);
+        var xI = F.W * .62, yI = F.vy(.12), xA = F.W * .62, yA = F.vy(.78);
+        vm(g, xI, yI, 'DHCP do Ifes', 'o certo', COR.marca, 160);
+        vm(g, xA, yA, 'DHCP de um aluno', 'ligado no bridge', COR.acento, 170);
+        var d = pacote(g, 'DISCOVER', COR.tinta);
+        var oI = pacote(g, 'OFFER 192.168.0.40', COR.marca), oA = pacote(g, 'OFFER 192.168.50.100', COR.acento);
+        var X = g.append('g');
+        txt(X, { x: F.W * .16, y: yc + 50, s: 12.5, w: 800, c: COR.acento, t: 'aceitou a primeira oferta' });
+        txt(X, { x: F.W * .16, y: yc + 70, s: 12.5, w: 800, c: COR.acento, t: 'gateway errado: sem internet' });
+        var n1 = nota(g, F.W * .86, F.vy(.38), 'quem responde primeiro', { s: 13, c: COR.acento });
+        var n2 = nota(g, F.W * .86, F.vy(.45), 'ganha o cliente', { s: 13, c: COR.acento });
+        var n3 = nota(g, F.W / 2, F.vy(.97), 'por isso o nosso servidor DHCP nunca liga na enp0s3 (rede do Ifes)', { s: 14 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            viaja(d, c, .8, 2.2, xc + 85, yc, F.W * .45, yc, 0);
+            viaja(oA, c, 3.0, 4.2, xA - 90, yA - 30, xc + 90, yc + 20, 0);
+            viaja(oI, c, 3.6, 5.4, xI - 90, yI + 30, xc + 90, yc - 20, 0);
+            ip.text(c >= 4.2 ? '192.168.50.100 ✗' : 'pedindo IP');
+            X.attr('opacity', fa(c, 5.6, 6.0));
+            n1.attr('opacity', fa(c, 7.0, 7.4)); n2.attr('opacity', fa(c, 7.2, 7.6)); n3.attr('opacity', fa(c, 9.0, 9.4));
+        };
+    }
+
+    /* ==========================================================
+       9. UMA REDE SÓ DA DUPLA
+       Ciclo 18 s, sereno, repouso 13,6 a 17,4 s.
+       ========================================================== */
+    function montarRede(svg, F) {
+        var g = svg.append('g'), x0 = F.W * .015, w = F.W * .44, y0 = F.vy(0), h = F.vy(.7) - F.vy(0);
+        janela(g, x0, y0, w, h, 'servidor-ana · Configurações');
+        ['Geral', 'Sistema', 'Tela', 'Armazenamento', 'Áudio', 'Rede'].forEach(function (s, i) {
+            txt(g, { x: x0 + 16, y: y0 + 60 + i * 24, a: 'start', s: 12, w: s === 'Rede' ? 800 : 600, c: s === 'Rede' ? COR.marca : COR.suave, t: s });
+        });
+        var cx = x0 + w * .36;
+        ['Adaptador 1', 'Adaptador 2'].forEach(function (a, i) {
+            txt(g, { x: cx + i * 100, y: y0 + 60, a: 'start', s: 12, w: i ? 800 : 600, c: i ? COR.marca : COR.suave, t: a });
+            if (i) g.append('line').attr('x1', cx + 100).attr('x2', cx + 176).attr('y1', y0 + 72).attr('y2', y0 + 72).attr('stroke', COR.marca).attr('stroke-width', 2.5);
+        });
+        var ck = g.append('g');
+        ck.append('rect').attr('x', cx).attr('y', y0 + 92).attr('width', 16).attr('height', 16).attr('rx', 3).attr('fill', COR.marca);
+        ck.append('path').attr('d', 'M' + (cx + 3) + ',' + (y0 + 100) + ' l4,4 l6,-8').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2);
+        txt(g, { x: cx + 24, y: y0 + 100, a: 'start', s: 12, w: 700, c: COR.tinta, t: 'Habilitar Placa de Rede' });
+        txt(g, { x: cx, y: y0 + 136, a: 'start', s: 12, w: 700, c: COR.tinta, t: 'Conectado a:' });
+        g.append('rect').attr('x', cx + 90).attr('y', y0 + 123).attr('width', 120).attr('height', 26).attr('rx', 5).attr('fill', COR.fundo).attr('stroke', N(.3));
+        var mod = txt(g, { x: cx + 98, y: y0 + 136, a: 'start', s: 12, w: 700, c: COR.tinta });
+        txt(g, { x: cx, y: y0 + 172, a: 'start', s: 12, w: 700, c: COR.tinta, t: 'Nome:' });
+        g.append('rect').attr('x', cx + 90).attr('y', y0 + 159).attr('width', 120).attr('height', 26).attr('rx', 5).attr('fill', COR.fundo).attr('stroke', N(.3));
+        var nome = txt(g, { x: cx + 98, y: y0 + 172, a: 'start', s: 12, w: 700, f: MONO, c: COR.marca });
+        var aviso = nota(g, x0 + w / 2, F.vy(.8), 'mude com a VM desligada', { s: 12.5, c: COR.acento });
+        var aviso2 = nota(g, x0 + w / 2, F.vy(.87), 'a dupla usa o mesmo nome: dupla1, dupla2...', { s: 12.5, c: COR.tinta, w: 700 });
+        /* topologia */
+        var xr = F.W * .74, yI = F.vy(.06), yA = F.vy(.42), yN = F.vy(.82);
+        caixa(g, xr, yI, F.W * .44, 36, { stroke: N(.4) });
+        txt(g, { x: xr, y: yI + 1, s: 12.5, w: 800, c: COR.tinta, t: 'rede do Ifes (bridge) · DHCP do campus' });
+        var xs = F.W * .6, xc = F.W * .88;
+        vm(g, xs, yA, 'servidor (Ana)', 'dhcpd em contêiner', COR.marca, 160);
+        vm(g, xc, yA, 'cliente (Beto)', 'pede IP', N(.45), 150);
+        [xs, xc].forEach(function (x) {
+            g.append('line').attr('x1', x).attr('x2', x).attr('y1', yI + 18).attr('y2', yA - 28).attr('stroke', N(.3)).attr('stroke-width', 2);
+            txt(g, { x: x + 6, y: (yI + yA) / 2, a: 'start', s: 10.5, w: 800, f: MONO, c: COR.suave, t: 'enp0s3' });
+        });
+        var ri = g.append('g');
+        caixa(ri, xr, yN, F.W * .44, 36, { stroke: COR.marca });
+        txt(ri, { x: xr, y: yN + 1, s: 12.5, w: 800, c: COR.marca, t: 'rede interna dupla1 · 192.168.50.0/24' });
+        [xs, xc].forEach(function (x) {
+            ri.append('line').attr('x1', x).attr('x2', x).attr('y1', yA + 28).attr('y2', yN - 18).attr('stroke', COR.marca).attr('stroke-width', 2.5);
+            txt(ri, { x: x + 6, y: (yA + yN) / 2, a: 'start', s: 10.5, w: 800, f: MONO, c: COR.marca, t: 'enp0s8' });
+        });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            ck.attr('opacity', fa(c, .8, 1.1));
+            mod.text(c >= 1.8 ? 'Rede Interna' : 'Não conectado');
+            digitar(nome, 'dupla1', fa(c, 3.0, 3.8));
+            aviso.attr('opacity', fa(c, 4.6, 5.0)); aviso2.attr('opacity', fa(c, 5.2, 5.6));
+            ri.attr('opacity', fa(c, 6.6, 7.2));
+        };
+    }
+
+    /* ==========================================================
+       10. IP FIXO NO SERVIDOR
+       Ciclo 16 s, sereno, repouso 12 a 15,4 s.
+       ========================================================== */
+    function montarFixo(svg, F) {
+        var g = svg.append('g'), x0 = F.W * .015, w = F.W * .5, y0 = F.vy(0), h = F.vy(1) - F.vy(0);
+        janela(g, x0, y0, w, h, 'Cabeada (enp0s8) · IPv4');
+        var lx = x0 + 22;
+        txt(g, { x: lx, y: y0 + 64, a: 'start', s: 13, w: 800, c: COR.tinta, t: 'Método IPv4' });
+        var met = [['Automático (DHCP)', 0], ['Manual', 1]].map(function (m, i) {
+            var mg = g.append('g');
+            var o = mg.append('circle').attr('cx', lx + 140 + i * 160).attr('cy', y0 + 64).attr('r', 6).attr('stroke', N(.5)).attr('stroke-width', 2);
+            txt(mg, { x: lx + 152 + i * 160, y: y0 + 64, a: 'start', s: 12.5, w: 600, c: COR.tinta, t: m[0] });
+            return o;
+        });
+        ['Endereço', 'Máscara de rede', 'Gateway'].forEach(function (r, i) { txt(g, { x: lx + 8 + i * (w - 44) / 3, y: y0 + 106, a: 'start', s: 11.5, w: 700, c: COR.suave, t: r }); });
+        var V = ['192.168.50.1', '255.255.255.0', ''];
+        var cf = V.map(function (v, i) {
+            g.append('rect').attr('x', lx + i * (w - 44) / 3).attr('y', y0 + 118).attr('width', (w - 44) / 3 - 8).attr('height', 30).attr('rx', 6).attr('fill', COR.fundo).attr('stroke', N(.3));
+            return txt(g, { x: lx + 8 + i * (w - 44) / 3, y: y0 + 133, a: 'start', s: 12.5, w: 700, f: MONO, c: COR.tinta });
+        });
+        txt(g, { x: lx, y: y0 + 172, a: 'start', s: 11.5, w: 600, c: COR.suave, t: 'gateway vazio: a rede interna não leva à internet' });
+        var ap = g.append('rect').attr('x', x0 + w - 96).attr('y', y0 + h - 46).attr('width', 80).attr('height', 30).attr('rx', 15).attr('fill', COR.marca);
+        txt(g, { x: x0 + w - 56, y: y0 + h - 31, s: 12, w: 800, c: COR.fundo, t: 'Aplicar' });
+        var ses = sessao(g, F.W * .54, F.vy(0), F.W * .445, F.vy(.5) - F.vy(0), 'terminal · servidor (Ana)', [
+            ['$ ', 'ip -4 addr show enp0s8', 7.4],
+            ['', '3: enp0s8: <BROADCAST,MULTICAST,UP,LOWER_UP>', 8.8, COR.suave],
+            ['', '    inet 192.168.50.1/24 scope global enp0s8', 8.9, COR.marca]], 11.5);
+        var n1 = nota(g, F.W * .76, F.vy(.64), 'o servidor DHCP não pode', { s: 13.5 });
+        var n2 = nota(g, F.W * .76, F.vy(.71), 'pedir IP a si mesmo', { s: 13.5 });
+        var n3 = nota(g, F.W * .76, F.vy(.82), 'no cliente (Beto), a enp0s8', { s: 12.5, c: COR.tinta, w: 700 });
+        var n4 = nota(g, F.W * .76, F.vy(.88), 'fica em Automático (DHCP)', { s: 12.5, c: COR.tinta, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            var man = c >= 1.2;
+            met[0].attr('fill', man ? 'none' : COR.marca); met[1].attr('fill', man ? COR.marca : 'none');
+            V.forEach(function (v, i) { digitar(cf[i], v, fa(c, 2.0 + i * 1.2, 2.9 + i * 1.2)); });
+            ap.attr('opacity', 1 - .45 * Math.sin(Math.PI * fa(c, 5.8, 6.2)));
+            ses(c);
+            n1.attr('opacity', fa(c, 10.0, 10.4)); n2.attr('opacity', fa(c, 10.2, 10.6)); n3.attr('opacity', fa(c, 11.0, 11.4)); n4.attr('opacity', fa(c, 11.2, 11.6));
+        };
+    }
+
+    /* ==========================================================
+       11. O DHCPD NUMA IMAGEM (Dockerfile)
+       Ciclo 16 s, sereno, repouso 12 a 15,4 s.
+       ========================================================== */
+    function montarImagem(svg, F) {
+        var g = svg.append('g'), w = F.W * .56;
+        var DF = ['FROM ubuntu:24.04', 'RUN apt-get update && \\', '    apt-get install -y isc-dhcp-server', 'RUN touch /var/lib/dhcp/dhcpd.leases', 'CMD ["dhcpd", "-4", "-f", "-d", "--no-pid", "enp0s8"]'];
+        var E = codigoEd(g, F.W * .015, F.vy(0), w, F.vy(.56) - F.vy(0), 'Dockerfile · ~/dhcp', DF.map(function () { return ''; }), 12, 30);
+        var X = F.W * .015 + w + 8;
+        var B = [[0, 0, 'Ubuntu com o pacote', COR.tinta], [1, 2, 'instala o dhcpd (da ISC)', COR.marca], [3, 3, 'arquivo de concessões', COR.tinta], [4, 4, 'em primeiro plano, só na enp0s8', COR.marca]]
+            .map(function (b, i) { var m = marcaBloco(g, X, E.y(b[0]) - 9, E.y(b[1]) + 9, b[2], b[3]); m.t = 5.0 + i * 1.0; return m; });
+        var ar = g.append('g');
+        var P = [['Dockerfile', 'como montar a caixa'], ['dhcpd.conf', 'faixa de IPs e opções'], ['compose.yaml', 'como rodar']];
+        P.forEach(function (p, i) {
+            var x = F.W * (.16 + i * .34), y = F.vy(.76);
+            caixa(ar, x, y, F.W * .28, 60, { stroke: COR.marca });
+            txt(ar, { x: x, y: y - 11, s: 13.5, w: 800, f: MONO, c: COR.marca, t: p[0] });
+            txt(ar, { x: x, y: y + 13, s: 12, w: 600, c: COR.tinta, t: p[1] });
+        });
+        txt(ar, { x: F.W / 2, y: F.vy(.93), s: 13, w: 800, c: COR.suave, t: 'os três arquivos na pasta ~/dhcp' });
+        return function (ms) {
+            var t = ms / 1000, c = t % 16, sai = fa(c, 15.4, 15.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            DF.forEach(function (s, i) { digitar(E.lin[i], s, fa(c, .4 + i * .9, 1.1 + i * .9)); });
+            E.tit.text((c > .4 && c < 4.8 ? '• ' : '') + 'Dockerfile · ~/dhcp');
+            B.forEach(function (b) { b.attr('opacity', fa(c, b.t, b.t + .4)); });
+            ar.attr('opacity', fa(c, 9.4, 9.8));
+        };
+    }
+
+    /* ==========================================================
+       12. A CONFIGURAÇÃO DO DHCPD
+       Ciclo 18 s, sereno, repouso 14 a 17,4 s.
+       ========================================================== */
+    var DHCPD = ['# /etc/dhcp/dhcpd.conf', 'authoritative;', 'default-lease-time 3600;', 'max-lease-time 7200;', '',
+                 'subnet 192.168.50.0 netmask 255.255.255.0 {', '  range 192.168.50.100 192.168.50.150;', '  option domain-name-servers 192.168.0.5;',
+                 '  option domain-name "redes.ifes.br";', '}'];
+    function montarConf(svg, F) {
+        var g = svg.append('g'), w = F.W * .6, dy = 30;
+        var E = codigoEd(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'dhcpd.conf · ~/dhcp', DHCPD, 12.5, dy);
+        var X = F.W * .015 + w + 8;
+        var B = [[1, 1, 'o servidor oficial desta rede', COR.tinta], [2, 3, 'prazo: 1 hora (no máximo 2)', COR.marca], [5, 5, 'a rede da dupla', COR.marca],
+                 [6, 6, 'a faixa entregue', COR.marca], [7, 8, 'o DNS e o domínio do deck 13', COR.tinta], [9, 9, 'fecha o bloco', COR.tinta]]
+            .map(function (b, i) { var m = marcaBloco(g, X, E.y(b[0]) - 7, E.y(b[1]) + 7, b[2], b[3]); m.t = 1.0 + i * 1.8; return m; });
+        var n = nota(g, X + 8, F.vy(.92), 'toda linha termina com ; e todo { tem seu }', { s: 12, a: 'start', c: COR.suave, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            B.forEach(function (b) { b.attr('opacity', fa(c, b.t, b.t + .4)); });
+            n.attr('opacity', fa(c, 12.4, 12.8));
+        };
+    }
+
+    /* ==========================================================
+       13. O DHCPD NA REDE DO HOST
+       Ciclo 18 s, sereno, repouso 14 a 17,4 s.
+       ========================================================== */
+    function montarCompose(svg, F) {
+        var g = svg.append('g'), w = F.W * .5;
+        var Y = ['services:', '  dhcpd:', '    build: .', '    network_mode: host', '    volumes:', '      - ./dhcpd.conf:/etc/dhcp/dhcpd.conf:ro', '      - concessoes:/var/lib/dhcp', '    restart: unless-stopped', 'volumes:', '  concessoes:'];
+        var E = codigoEd(g, F.W * .015, F.vy(0), w, F.vy(.78) - F.vy(0), 'compose.yaml · ~/dhcp', Y, 11.5, 28);
+        E.lin[3].attr('fill', COR.acento).attr('font-weight', 800);
+        var x0 = F.W * .54, ww = F.W * .445, yA = F.vy(.02), yB = F.vy(.52), hq = F.alturaUtil * .44;
+        function caso(y, titulo, host) {
+            var cg = g.append('g');
+            quadro(cg, x0, y, ww, hq, titulo, host ? COR.marca : N(.4));
+            var ct = caixote(cg, x0 + ww * .3, y + hq * .42, 110, 40, 'dhcpd', host ? COR.marca : N(.5), 13);
+            chip(cg, x0 + ww * .82, y + hq * .42, 76, 'enp0s8', host ? COR.marca : N(.5), 11.5);
+            if (!host) {
+                chip(cg, x0 + ww * .56, y + hq * .42, 70, 'docker0', N(.5), 11);
+                txt(cg, { x: x0 + ww / 2, y: y + hq * .8, s: 12, w: 800, c: COR.acento, t: 'o broadcast fica preso no docker0' });
+            } else txt(cg, { x: x0 + ww / 2, y: y + hq * .8, s: 12, w: 800, c: COR.marca, t: 'o dhcpd usa a placa da VM direto' });
+            return cg;
+        }
+        var A = caso(yA, 'rede padrão do Docker', false), B = caso(yB, 'network_mode: host', true);
+        var pa = pacote(g, 'DISCOVER', COR.acento), pb = pacote(g, 'DISCOVER', COR.acento);
+        var bx = function (k) { return lp(x0 + ww * .82, x0 + ww * .3, k); };
+        var n = nota(g, F.W * .26, F.vy(.88), 'sem ports: na rede do host não há o que publicar', { s: 12.5, c: COR.tinta, w: 700 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            A.attr('opacity', fa(c, 1.0, 1.4)); B.attr('opacity', fa(c, 6.0, 6.4));
+            var ka = fa(c, 2.0, 3.6); pa.attr('opacity', ka > 0 && ka < 1 ? 1 : 0); ir(pa, lp(x0 + ww * .82, x0 + ww * .62, eO(ka)), yA + hq * .42 - 30);
+            var kb = fa(c, 7.0, 8.8); pb.attr('opacity', kb > 0 && kb < 1 ? 1 : 0); ir(pb, bx(eIO(kb)), yB + hq * .42 - 30);
+            n.attr('opacity', fa(c, 10.6, 11.0));
+        };
+    }
+
+    /* ==========================================================
+       14. SUBIR E ENTREGAR O IP
+       Ciclo 20 s, sereno, repouso 16 a 19,4 s.
+       ========================================================== */
+    function montarSobe(svg, F) {
+        var g = svg.append('g'), w = F.W * .485;
+        var A = sessao(g, F.W * .015, F.vy(0), w, F.vy(1) - F.vy(0), 'terminal · servidor (Ana)', [
+            ['$ ', 'cd ~/dhcp', .4],
+            ['$ ', 'docker compose up -d --build', 1.0],
+            ['', ' ✔ Container dhcp-dhcpd-1  Started', 3.4, COR.marca],
+            ['$ ', 'docker compose logs -f --no-log-prefix', 4.0],
+            ['', 'Internet Systems Consortium DHCP Server 4.4.3', 5.4, COR.suave],
+            ['', 'Listening on LPF/enp0s8/08:00:27:5b:20:c4', 5.45, COR.suave],
+            ['', 'DHCPDISCOVER from ' + MAC_B + ' via enp0s8', 7.2],
+            ['', 'DHCPOFFER on 192.168.50.100 to ' + MAC_B, 8.0, COR.marca],
+            ['', 'DHCPREQUEST for 192.168.50.100 from ' + MAC_B, 8.8],
+            ['', 'DHCPACK on 192.168.50.100 to ' + MAC_B, 9.6, COR.marca]], 10.5);
+        var B = sessao(g, F.W * .51, F.vy(0), w, F.vy(.6) - F.vy(0), 'terminal · cliente (Beto)', [
+            ['', '(desliga e liga a Cabeada da enp0s8)', 6.4, COR.suave],
+            ['$ ', 'ip -4 addr show enp0s8', 11.2],
+            ['', '    inet 192.168.50.100/24 dynamic enp0s8', 12.6, COR.marca],
+            ['$ ', 'ping -c 1 192.168.50.1', 13.2],
+            ['', '64 bytes from 192.168.50.1: time=0.5 ms', 14.6, COR.marca]], 11);
+        var xa = F.W * .62, xb = F.W * .88, y = F.vy(.8);
+        vm(g, xa, y, 'Beto', 'enp0s8', N(.45), 120); vm(g, xb, y, 'Ana · dhcpd', '192.168.50.1', COR.marca, 130);
+        var P = [['D', 0], ['O', 1], ['R', 0], ['A', 1]].map(function (p) { return { el: pacote(g, p[0], p[1] ? COR.marca : COR.acento), v: p[1] }; });
+        return function (ms) {
+            var t = ms / 1000, c = t % 20, sai = fa(c, 19.4, 19.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            A(c); B(c);
+            P.forEach(function (p, i) { var s = 7.0 + i * .8; if (p.v) viaja(p.el, c, s, s + .7, xb - 70, y + 22, xa + 64, y + 22, 0); else viaja(p.el, c, s, s + .7, xa + 64, y - 22, xb - 70, y - 22, 0); });
+        };
+    }
+
+    /* ==========================================================
+       15. RESERVA: SEMPRE O MESMO IP
+       Ciclo 18 s, sereno, repouso 14 a 17,4 s.
+       ========================================================== */
+    function montarReserva(svg, F) {
+        var g = svg.append('g'), w = F.W * .97;
+        var A = sessao(g, F.W * .015, F.vy(0), w, F.vy(.36) - F.vy(0), 'terminal · servidor (Ana)', [
+            ['$ ', 'docker compose exec dhcpd cat /var/lib/dhcp/dhcpd.leases', .4],
+            ['', 'lease 192.168.50.100 {', 3.0, COR.marca],
+            ['', '  binding state active;', 3.1, COR.suave],
+            ['', '  hardware ethernet ' + MAC_B + ';', 3.2, COR.marca],
+            ['', '}', 3.3, COR.suave]], 10.5);
+        var R = ['host beto {', '  hardware ethernet ' + MAC_B + ';', '  fixed-address 192.168.50.10;', '}'];
+        var E = codigoEd(g, F.W * .015, F.vy(.42), F.W * .56, F.vy(.86) - F.vy(.42), 'dhcpd.conf · no fim do arquivo', R.map(function () { return ''; }), 12, 26);
+        var x0 = F.W * .62, yv = F.vy(.6);
+        vm(g, F.W * .8, yv, 'VM do Beto', '', N(.45), 190);
+        var ip = txt(g, { x: F.W * .8, y: yv + 12, s: 12, w: 800, f: MONO, c: COR.marca });
+        var cmd = nota(g, F.W * .8, F.vy(.8), 'docker compose restart', { s: 12.5, c: COR.tinta, w: 800 });
+        var n1 = nota(g, F.W / 2, F.vy(.96), 'o arquivo liga MAC → IP · a reserva fica fora do range e garante o mesmo IP sempre', { s: 13.5 });
+        return function (ms) {
+            var t = ms / 1000, c = t % 18, sai = fa(c, 17.4, 17.95);
+            g.attr('opacity', fa(t, 0, .8) * (1 - sai));
+            A(c);
+            R.forEach(function (s, i) { digitar(E.lin[i], s, fa(c, 4.4 + i * .9, 5.2 + i * .9)); });
+            cmd.attr('opacity', fa(c, 8.6, 9.0));
+            ip.text(c >= 10.4 ? '192.168.50.10' : '192.168.50.100');
+            ip.attr('opacity', c >= 9.6 && c < 10.4 ? .3 : 1);
+            n1.attr('opacity', fa(c, 11.6, 12.0));
+        };
+    }
+
+    /* 16. QUANDO NINGUÉM RECEBE IP */
+    function montarErros(svg, F) {
+        return tabelaErros(svg, F, [
+            ['cliente sem IP na enp0s8', 'rede interna com outro nome', 'mesmo nome: dupla1'],
+            ['Configuration file errors', 'faltou ; ou }', 'dhcpd -t -cf dhcpd.conf'],
+            ['No subnet declaration', 'enp0s8 sem IP fixo', 'ip -4 addr show enp0s8'],
+            ['no free leases', 'a faixa do range acabou', 'aumente o range'],
+            ['colegas sem internet!', 'dhcpd ligado na enp0s3', 'só enp0s8 no CMD']], 16);
+    }
+
+    /* 17. ENCERRAMENTO */
+    function montarFim(svg, F) {
+        var fundo = montarCapa(svg, F);
+        var IT = ['captura DORA', '2ª placa', 'IP fixo', 'Dockerfile', 'dhcpd no ar', 'IP do colega'], passo = F.W * .9 / IT.length, yc = F.H * .7;
+        var chips = IT.map(function (n, i) {
+            var c = svg.append('g').attr('transform', 'translate(' + (F.W * .05 + passo * (i + .5)) + ',' + yc + ')');
+            var fd = c.append('rect').attr('x', -passo / 2 + 5).attr('y', -18).attr('width', passo - 10).attr('height', 36).attr('rx', 18).attr('fill', COR.fundo).attr('stroke', N(.3)).attr('stroke-width', 1.5);
+            var ok = c.append('circle').attr('cx', -passo / 2 + 22).attr('r', 9).attr('fill', COR.marca);
+            var tq = c.append('path').attr('d', 'M' + (-passo / 2 + 17.5) + ',0 l3.5,3.5 l6,-7').attr('fill', 'none').attr('stroke', COR.fundo).attr('stroke-width', 2.2);
+            txt(c, { x: 12, s: 12.5, w: 800, c: COR.tinta, t: n });
+            return { g: c, fd: fd, ok: ok, tq: tq };
+        });
+        return function (ms) {
+            fundo(ms);
+            var t = ms / 1000, d = t % 12;
+            chips.forEach(function (o, i) {
+                var on = fa(d, 1.2 + i * 1.2, 1.6 + i * 1.2) * (1 - fa(d, 11.2, 11.8));
+                o.g.attr('opacity', fa(t, .4 + i * .12, 1 + i * .12));
+                o.ok.attr('opacity', on); o.tq.attr('opacity', on);
+                o.fd.attr('stroke', on > .5 ? COR.marca : N(.3));
+            });
+        };
+    }
+
+    function ligar() {
+        [['capa', montarCapa], ['recebe', montarRecebe], ['dora', montarDora], ['broadcast', montarBroadcast], ['captura', montarCaptura], ['leitura', montarLeitura],
+         ['lease', montarLease], ['dois', montarDois], ['rede', montarRede], ['fixo', montarFixo], ['imagem', montarImagem], ['conf', montarConf],
+         ['compose', montarCompose], ['sobe', montarSobe], ['reserva', montarReserva], ['erros', montarErros], ['fim', montarFim]].forEach(function (p) { cena('stage-' + p[0], p[1]); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+    else ligar();
+})();
+</script>
+
+
+<script>
+/* ==============================================================
+   Navegação slide a slide: setas, PageUp/Down e espaço.
+
+   As guardas importam: durante a EDIÇÃO (tecla E) e a PINTURA
+   (tecla P) o teclado pertence a esses modos. Sem isso, arrastar
+   um elemento com a seta trocaria de slide no meio da edição.
+   ============================================================== */
+(function () {
+    'use strict';
+    var secs = Array.prototype.slice.call(document.querySelectorAll('body > section'));
+    function atual() {
+        var meio = window.innerHeight / 2, achado = 0;
+        secs.forEach(function (s, i) {
+            var r = s.getBoundingClientRect();
+            if (r.top <= meio && r.bottom > meio) achado = i;
+        });
+        return achado;
+    }
+    function ir(d) {
+        var de = atual(), i = Math.max(0, Math.min(secs.length - 1, de + d));
+        if (i === de) return;
+        secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (document.body.classList.contains('me-on') || document.body.classList.contains('md-on')) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Spacebar'].indexOf(e.key) !== -1) { e.preventDefault(); ir(1); }
+        else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) !== -1) { e.preventDefault(); ir(-1); }
+    });
+
+    /* ---------- desenho (tecla P) pertence AO SLIDE ----------
+       O mira-draw pinta num <canvas> único, fixo sobre a janela: sem
+       isto, o traço feito num slide fica pairando sobre todos os outros,
+       como se você tivesse riscado a tela e não o slide.
+
+       Aqui os traços são guardados por slide e trocados junto com ele:
+       sai do slide, o desenho sai; volta, o desenho volta. Usa a API
+       pública `getShapes`/`setShapes` do mira-draw, sem tocar no módulo.
+
+       No palco do mira-remote o desenho é da shell (modelo global
+       sincronizado com o celular), então lá isto não se mete. */
+    var porSlide = {}, ultimo = -1;
+    function trocarDesenho() {
+        if (window.__MIRA_REMOTE_STAGE__) return;
+        var md = window.miraDraw;
+        if (!md || !md.getShapes || !md.setShapes) return;   // deck sem a caneta
+        var i = atual();
+        if (i === ultimo) return;
+        if (ultimo >= 0) porSlide[ultimo] = md.getShapes();  // guarda o que estava
+        ultimo = i;
+        md.setShapes(porSlide[i] || []);
+    }
+    window.addEventListener('load', function () { ultimo = atual(); });
+    window.addEventListener('scroll', trocarDesenho, { passive: true });
+})();
+</script>
+
+<script defer src="mira/mira-edit.js"></script>
+<script defer src="mira/mira-edit-free.js"></script>
+<script defer src="mira/mira-draw.js"></script>
+</body>
+</html>

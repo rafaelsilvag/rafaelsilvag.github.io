@@ -52,6 +52,14 @@ public_html.update(ROOT / deck['source'] for deck in rc['presentations'])
 assert [deck['number'] for deck in rc['presentations']] == list(range(1, 18)) + [19, 20]
 rc_course = ROOT / 'teaching/2027/1/computer-networks-ii'
 rc_page = BeautifulSoup((rc_course / 'index.html').read_text(), 'html.parser')
+workload_tables = rc_page.select('#carga-horaria .workload-table')
+assert len(workload_tables) == 2
+for semester, table in enumerate(workload_tables, 1):
+    units = [u for u in rc['units'] if u['semester'] == semester]
+    assert len(table.select('tbody tr')) == len(units)
+    assert [cell.get_text(strip=True) for cell in table.select('tfoot td')] == ['12', '24', '36', '30h']
+    assert sum(int(row.select('td')[2].get_text()) for row in table.select('tbody tr')) == 36
+assert '60 horas' in rc_page.select_one('#carga-horaria').get_text()
 for deck in rc['presentations']:
     original = ROOT / deck['source']
     assert hashlib.sha256(original.read_bytes()).hexdigest() == deck['sourceSha256'], original

@@ -59,9 +59,15 @@ for deck in rc['presentations']:
     assert rc_page.find('a', href=deck['file']), deck['source']
     for font in ['inter-latin.woff2', 'inter-latin-ext.woff2']:
         assert (original.parent / 'assets/vendor/fonts' / font).is_file()
-assert sum(u['theory'] for u in rc['units']) == 36
-assert sum(u['practice'] for u in rc['units']) == 72
+assert sum(u['theoryLessons'] for u in rc['units']) == 24
+assert sum(u['practiceLessons'] for u in rc['units']) == 48
+assert rc['metadata']['lessonCount'] * rc['metadata']['lessonMinutes'] == rc['metadata']['hours'] * 60 == 3600
+for semester in [1, 2]:
+    assert sum(u['theoryLessons'] + u['practiceLessons'] for u in rc['units'] if u['semester'] == semester) == 36
 rc_pdf = ' '.join(' '.join(p.extract_text().split()) for p in PdfReader(rc_course / 'plano-de-ensino.pdf').pages)
+assert 'TOTAL ANUAL' in rc_pdf and '72 aulas' in rc_pdf and '60 horas' in rc_pdf
+assert '20h' in rc_pdf and '40h' in rc_pdf and '108' not in rc_pdf
+assert 'Cursos Técnicos Integrados' in rc_pdf and 'Inserir logo' not in rc_pdf
 # Calendar closures transcribed from the supplied integrated and graduation PDFs.
 closed = {'2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12',
           '2027-03-25', '2027-03-26', '2027-04-05', '2027-04-21', '2027-05-27',
@@ -107,4 +113,4 @@ assert text.index('Serviços HTTP e DNS') < text.index('Docker e execução de s
 assert '3 provas e 2 trabalhos' in text and 'TOTAL' in text
 for assessment in data['assessments']:
     assert date.fromisoformat(assessment['date']).strftime('%d/%m/%Y') in text
-print(f'OK: 8 tópicos, 60 aulas, 72 horas, 4 vídeos, código em sala e {references} referências locais.')
+print(f'OK: INNI 72 aulas / 60h; Serviços de Redes 60 aulas / 72h; avaliações, 19 decks originais e {references} referências locais.')

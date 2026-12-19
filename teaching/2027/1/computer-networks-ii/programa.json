@@ -8,10 +8,10 @@
     "year": 2027,
     "execution": "Ano letivo de 2027",
     "attendance": "Terça - 10:40 – 12:20",
-    "hours": 108,
-    "theory": 36,
-    "practice": 72,
-    "workloadStatus": "Proposta de distribuição baseada no total e no quadro de conteúdos do modelo; confirmação docente pendente.",
+    "hours": 60,
+    "theory": 20,
+    "practice": 40,
+    "workloadStatus": "60 horas no total: 72 aulas de 50 minutos, com 36 aulas (30 horas) por semestre. Distribuição: 24 aulas teóricas (20h) e 48 práticas (40h), incluindo as avaliações.",
     "template": ".local/planos/computer-networks-ii/plano_de_ensino-original.xlsx",
     "syllabus": "Política de segurança.Instalação, configuração e manutenção de Sistemas Operacionais de Redes. Linux/Windows. Compartilhamento de Pastas e Impressoras. Administração de Usuário e Grupos. Gerência de Domínios. Servidor SSH;Servidor FTP;Servidor DHCP;Servidor DNS;Servidor de E-mail;Proxy/Firewall.",
     "bibliography": "Dominando Linux – A Bíblia, DANESH, A. , S P, Makron, 2000\nLinux – Redes e Servidores, MORIMOTO, Carlos E., 2a., 2006\n\n\n",
@@ -36,7 +36,9 @@
     "semester1Start": "2027-02-02",
     "semester1End": "2027-07-01",
     "semester2Start": "2027-07-26",
-    "semester2End": "2027-12-20"
+    "semester2End": "2027-12-20",
+    "lessonCount": 72,
+    "lessonMinutes": 50
   },
   "units": [
     {
@@ -45,8 +47,8 @@
         1
       ],
       "semester": 1,
-      "theory": 2,
-      "practice": 0
+      "theoryLessons": 2,
+      "practiceLessons": 0
     },
     {
       "title": "Revisão de camadas TCP/IP e endereçamento IPv4",
@@ -54,8 +56,8 @@
         2
       ],
       "semester": 1,
-      "theory": 4,
-      "practice": 4
+      "theoryLessons": 2,
+      "practiceLessons": 2
     },
     {
       "title": "Laboratório freeRtr: topologia topo1",
@@ -63,8 +65,8 @@
         3
       ],
       "semester": 1,
-      "theory": 2,
-      "practice": 6
+      "theoryLessons": 0,
+      "practiceLessons": 4
     },
     {
       "title": "Roteamento estático e diagnóstico: topo2, topo3 e topo4",
@@ -74,8 +76,22 @@
         6
       ],
       "semester": 1,
-      "theory": 4,
-      "practice": 10
+      "theoryLessons": 0,
+      "practiceLessons": 6
+    },
+    {
+      "title": "P1 — Camadas TCP/IP, IPv4, máscaras, gateways e roteamento estático nas topologias freeRtr",
+      "presentations": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "semester": 1,
+      "theoryLessons": 2,
+      "practiceLessons": 0,
+      "examCode": "P1"
     },
     {
       "title": "Transporte e sockets UDP/TCP em Python",
@@ -85,8 +101,20 @@
         9
       ],
       "semester": 1,
-      "theory": 6,
-      "practice": 10
+      "theoryLessons": 2,
+      "practiceLessons": 8
+    },
+    {
+      "title": "P2 — Transporte: portas, TCP/UDP e sockets em Python",
+      "presentations": [
+        7,
+        8,
+        9
+      ],
+      "semester": 1,
+      "theoryLessons": 2,
+      "practiceLessons": 0,
+      "examCode": "P2"
     },
     {
       "title": "Ubuntu Server e administração da VM",
@@ -94,8 +122,21 @@
         10
       ],
       "semester": 1,
-      "theory": 2,
-      "practice": 4
+      "theoryLessons": 0,
+      "practiceLessons": 4
+    },
+    {
+      "title": "P3 — Sockets UDP/TCP, tratamento de conexões e administração básica do Ubuntu Server",
+      "presentations": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "semester": 1,
+      "theoryLessons": 2,
+      "practiceLessons": 0,
+      "examCode": "P3"
     },
     {
       "title": "Acesso remoto, arquivos e autenticação com SSH",
@@ -103,8 +144,8 @@
         11
       ],
       "semester": 2,
-      "theory": 2,
-      "practice": 2
+      "theoryLessons": 0,
+      "practiceLessons": 2
     },
     {
       "title": "HTTP/NGINX, DNS e testes dos serviços",
@@ -113,8 +154,21 @@
         13
       ],
       "semester": 2,
-      "theory": 4,
-      "practice": 8
+      "theoryLessons": 2,
+      "practiceLessons": 4
+    },
+    {
+      "title": "P1 — Ubuntu Server, SSH, HTTP/NGINX, DNS e diagnóstico dos serviços",
+      "presentations": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "semester": 2,
+      "theoryLessons": 2,
+      "practiceLessons": 0,
+      "examCode": "P1"
     },
     {
       "title": "Docker, imagens, redes, volumes e Compose",
@@ -123,8 +177,19 @@
         15
       ],
       "semester": 2,
-      "theory": 4,
-      "practice": 8
+      "theoryLessons": 2,
+      "practiceLessons": 4
+    },
+    {
+      "title": "P2 — Docker e Compose: imagens, redes, portas, volumes e integração",
+      "presentations": [
+        14,
+        15
+      ],
+      "semester": 2,
+      "theoryLessons": 2,
+      "practiceLessons": 0,
+      "examCode": "P2"
     },
     {
       "title": "Infraestrutura: DHCP e NTP",
@@ -133,8 +198,8 @@
         17
       ],
       "semester": 2,
-      "theory": 2,
-      "practice": 6
+      "theoryLessons": 0,
+      "practiceLessons": 4
     },
     {
       "title": "Segurança em servidores e proteção dos serviços",
@@ -142,8 +207,20 @@
         19
       ],
       "semester": 2,
-      "theory": 2,
-      "practice": 4
+      "theoryLessons": 2,
+      "practiceLessons": 2
+    },
+    {
+      "title": "P3 — DHCP, NTP, firewall, proteção de acesso e análise de logs",
+      "presentations": [
+        16,
+        17,
+        19
+      ],
+      "semester": 2,
+      "theoryLessons": 2,
+      "practiceLessons": 0,
+      "examCode": "P3"
     },
     {
       "title": "Projeto lógico, documentação e apresentação",
@@ -151,8 +228,8 @@
         20
       ],
       "semester": 2,
-      "theory": 2,
-      "practice": 10
+      "theoryLessons": 0,
+      "practiceLessons": 8
     }
   ],
   "blocks": [

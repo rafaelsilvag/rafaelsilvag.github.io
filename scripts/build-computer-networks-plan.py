@@ -1,85 +1,140 @@
-"""Build the INNI teaching-plan PDF from the course catalog and supplied technical model."""
+"""Build the INNI PDF using the Network Services plan's institutional layout."""
 from pathlib import Path
+from io import BytesIO
 from html import escape
 from datetime import date
 import json
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, Image, KeepTogether
+from pypdf import PdfReader
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, PageBreak, Image
 from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.pagesizes import landscape, A4
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-ROOT=Path(__file__).resolve().parents[1];COURSE=ROOT/'teaching/2027/1/computer-networks-ii'
-d=json.loads((COURSE/'programa.json').read_text());m=d['metadata']
-for name,filename in [('Body','DejaVuSans.ttf'),('Bold','DejaVuSans-Bold.ttf')]:
- pdfmetrics.registerFont(TTFont(name,'/usr/share/fonts/truetype/dejavu/'+filename))
-pdfmetrics.registerFontFamily('Body',normal='Body',bold='Bold',italic='Body',boldItalic='Bold')
-styles=getSampleStyleSheet()
-styles.add(ParagraphStyle(name='PlanBody',fontName='Body',fontSize=9,leading=12,spaceAfter=7))
-styles.add(ParagraphStyle(name='PlanSmall',parent=styles['PlanBody'],fontSize=8,leading=10.5,spaceAfter=1))
-styles.add(ParagraphStyle(name='PlanTitle',fontName='Bold',fontSize=16,leading=20,spaceAfter=10))
-styles.add(ParagraphStyle(name='PlanSection',fontName='Bold',fontSize=9,leading=12))
-W,H=landscape(A4);WIDTH=W-68;GREEN=colors.HexColor('#b6d7a8');LINE=colors.HexColor('#647067')
-def p(text,small=False):return Paragraph(escape(str(text)).replace('\n','<br/>'),styles['PlanSmall' if small else 'PlanBody'])
-def section(text):
- t=Table([[Paragraph(escape(text),styles['PlanSection'])]],colWidths=[WIDTH]);t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),GREEN),('BOX',(0,0),(-1,-1),.5,LINE),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5)]));return t
-def table(rows,widths,header=True):
- t=Table([[p(c,True) for c in row] for row in rows],colWidths=widths,repeatRows=1 if header else 0)
- commands=[('GRID',(0,0),(-1,-1),.4,LINE),('VALIGN',(0,0),(-1,-1),'TOP'),('TOPPADDING',(0,0),(-1,-1),3),('BOTTOMPADDING',(0,0),(-1,-1),3),('LEFTPADDING',(0,0),(-1,-1),7),('RIGHTPADDING',(0,0),(-1,-1),7)]
- if header:commands.append(('BACKGROUND',(0,0),(-1,0),GREEN))
- t.setStyle(TableStyle(commands));return t
-def day(value):
- dt=date.fromisoformat(value)
- return dt.strftime('%d/%m/%Y')+'\n'+['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo'][dt.weekday()]
-story=[]
-def header(text,first=False):
- if first:
-  logo=ROOT/Path(d['presentations'][0]['source']).parent/'assets/ifes-cachoeiro.png'
-  h=Table([[Image(str(logo),width=155,height=75.7),Paragraph('Plano de Ensino<br/>Cursos Técnicos · INNI',styles['PlanTitle'])]],colWidths=[205,WIDTH-205]);h.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE')]));story.append(h)
- else:story.append(Paragraph('Redes de Computadores II · INNI · 2027',styles['PlanTitle']))
- story.extend([p(text,True),Spacer(1,5)])
-def prose(title,text):story.extend([section(title),Spacer(1,6),p(text)])
-header('Informática para Internet Integrado ao Ensino Médio · 3º ano · Ano letivo de 2027',True)
-fields=[['CAMPUS',m['campus']],['CURSO / SIGLA',m['degree']+' — INNI'],['COMPONENTE CURRICULAR',m['title']],['CARGA HORÁRIA PROPOSTA',f"Total: {m['hours']} h | Teórica: {m['theory']} h | Prática: {m['practice']} h"],['MODALIDADE','Presencial; carga a distância não indicada para esta proposta'],['PRÁTICA PROFISSIONAL INTEGRADA','Sim, conforme modelo; carga específica: [PREENCHER]'],['PROFESSOR',m['instructor']],['TURMA / PERÍODO LETIVO',m['className']+' / 2027'],['PERÍODO DE EXECUÇÃO','1º semestre: 02/02 a 01/07/2027 | 2º semestre: 26/07 a 20/12/2027'],['ATENDIMENTO PREVISTO',m['attendance']],['SITUAÇÃO DO PLANO','Proposta de atualização; não analisado']]
-story.extend([table(fields,[205,WIDTH-205],False),Spacer(1,8),p(m['workloadStatus'],True),Spacer(1,5)])
-prose('EMENTA (conforme o modelo fornecido)',m['syllabus'])
-prose('OBJETIVO GERAL',m['generalObjective'])
-story.append(PageBreak());header('Objetivos e distribuição proposta dos conteúdos')
-prose('OBJETIVOS ESPECÍFICOS','\n'.join(f'{i}. {text}' for i,text in enumerate(m['specificObjectives'],1)))
-story.extend([section('CONTEÚDO PROGRAMÁTICO E CARGA HORÁRIA'),Spacer(1,7)])
-rows=[['CONTEÚDO','SLIDES','SEM.','TEÓRICA (h)','PRÁTICA (h)']]
-for u in d['units']:rows.append([u['title'],', '.join(f'{n:02}' for n in u['presentations']),u['semester'],u['theory'],u['practice']])
-rows.append(['TOTAL ANUAL','19 apresentações','1 e 2',36,72])
-story.extend([table(rows,[WIDTH-260,85,35,70,70]),Spacer(1,7),p('Distribuição proposta: 54 horas em cada semestre. As cargas dos blocos incluem as práticas, avaliações e devolutivas pertinentes. A grade semanal precisa ser compatibilizada com a carga total do componente.',True)])
-story.append(PageBreak());header('Metodologia e avaliações · Datas propostas conforme calendário integrado; ajustar à grade da turma.')
-prose('METODOLOGIAS E RECURSOS UTILIZADOS',m['methodology'])
-prose('SISTEMA DE AVALIAÇÃO',m['evaluationNote'])
-for semester in [1,2]:
- story.append(p(f'{semester}º semestre — 3 provas e 2 trabalhos, total de 50 pontos'))
- rows=[['INSTRUMENTO','DATA PROPOSTA','CONTEÚDOS / ESCOPO','PONTOS']]
- for a in d['assessments']:
-  if a['semester']==semester:rows.append([a['code']+' — '+a['kind'],day(a['date']),a['scope'],a['points']])
- story.extend([table(rows,[140,110,WIDTH-300,50]),Spacer(1,2)])
 
-story.append(PageBreak());header('Recuperação paralela e acompanhamento pedagógico')
-prose('ESTRATÉGIAS DE RECUPERAÇÃO PARALELA','Retomada dos conteúdos após as devolutivas, atendimento individual, revisão de configurações e novas atividades de verificação. Os instrumentos abaixo são uma proposta de acompanhamento e não acrescentam avaliações à pontuação regular. A forma de registro e os critérios de recuperação seguem as normas e orientações institucionais aplicáveis.')
-rows=[['SEMESTRE / INSTRUMENTO','CONTEÚDO DE REFERÊNCIA','PERÍODO DE OFERTA','VALOR DE REFERÊNCIA']]
-for a in d['assessments']:rows.append([f"{a['semester']}º / {a['code']}",a['scope'],'Após a devolutiva, em data a definir',a['points']])
-story.extend([table(rows,[105,WIDTH-330,165,60]),Spacer(1,12)])
-prose('AÇÕES PEDAGÓGICAS ADEQUADAS ÀS NECESSIDADES ESPECÍFICAS DOS DISCENTES','Adaptações de recursos, atividades e instrumentos serão planejadas conforme as necessidades identificadas dos estudantes, em articulação com as equipes pedagógica e do Napne. Cada situação será analisada individualmente, preservando os objetivos de aprendizagem.')
-story.append(PageBreak());header('Integração curricular, referências e materiais de estudo')
-prose('DIÁLOGOS COM A INOVAÇÃO, INTERDISCIPLINARIDADE, EXTENSÃO E PESQUISA','Integração entre redes, programação e administração de sistemas. O projeto lógico articula endereçamento, roteamento, serviços e uma aplicação em containers, com documentação, testes e apresentação ao vivo. As atividades de sockets aproximam protocolos de transporte do desenvolvimento de aplicações. Não há ação de extensão adicional definida no material recebido.')
-prose('REFERÊNCIAS DO MODELO',m['bibliography'].strip())
-prose('MATERIAIS DIDÁTICOS','Apresentações autorais 01–17, 19 e 20, com seus desafios e atividades. Os links do site abrem diretamente o index.html de cada diretório em slides_turmas/decks. A numeração dos arquivos originais foi preservada.')
-prose('COMPLEMENTAÇÃO DA EMENTA',m['coverageNote'])
-for title,url in [('Página da disciplina','https://rafaelsilvag.github.io/teaching/2027/1/computer-networks-ii/'),('Calendário integrado de 2027','https://rafaelsilvag.github.io/teaching/2027/calendario_integrado_2027.pdf'),('Repositório indicado nas apresentações',m['codeRepository'])]:
- story.append(Paragraph(escape(title)+': <link href="'+url+'" color="#1d4ed8">'+url+'</link>',styles['PlanSmall']))
-story.append(Spacer(1,10));story.append(p('Os arquivos originais das apresentações e o modelo XLSX foram preservados. As datas e a distribuição de horas são propostas para conferência docente.',True))
-def footer(canvas,doc):
- canvas.saveState();canvas.setStrokeColor(LINE);canvas.line(34,29,W-34,29);canvas.setFont('Body',7);canvas.drawString(34,18,'Ifes · Campus Cachoeiro de Itapemirim · INNI · 2027');canvas.drawRightString(W-34,18,f'Página {doc.page}');canvas.restoreState()
-assert sum(u['theory'] for u in d['units'])==m['theory'] and sum(u['practice'] for u in d['units'])==m['practice']
-for semester in [1,2]:
- subset=[a for a in d['assessments'] if a['semester']==semester]
- assert len(subset)==5 and sum(a['code'].startswith('P') for a in subset)==3 and sum(a['points'] for a in subset)==50
-SimpleDocTemplate(str(COURSE/'plano-de-ensino.pdf'),pagesize=landscape(A4),leftMargin=34,rightMargin=34,topMargin=24,bottomMargin=40,title='Plano de Ensino — Redes de Computadores II — INNI — 2027',author=m['instructor']).build(story,onFirstPage=footer,onLaterPages=footer)
-print('Plano de ensino INNI em PDF atualizado.')
+ROOT = Path(__file__).resolve().parents[1]
+COURSE = ROOT / 'teaching/2027/1/computer-networks-ii'
+d = json.loads((COURSE / 'programa.json').read_text())
+m = d['metadata']
+MODEL = ROOT / 'teaching/2027/1/network-services/plano-de-ensino.pdf'
+# Reuse the published model's embedded horizontal Ifes logo.
+logo = next(image for image in PdfReader(MODEL).pages[0].images if image.name.endswith('.jp2'))
+for name, filename, fallback in [('Body', 'Arial.ttf', 'LiberationSans-Regular.ttf'), ('Bold', 'Arial_Bold.ttf', 'LiberationSans-Bold.ttf')]:
+    font = Path('/usr/share/fonts/truetype/msttcorefonts') / filename
+    if not font.exists():
+        font = Path('/usr/share/fonts/truetype/liberation2') / fallback
+    pdfmetrics.registerFont(TTFont(name, str(font)))
+pdfmetrics.registerFontFamily('Body', normal='Body', bold='Bold', italic='Body', boldItalic='Bold')
+WIDTH = 684
+GREEN = colors.HexColor('#b6d7a8')
+styles = {name: ParagraphStyle(name, fontName='Bold' if name == 'heading' else 'Body', fontSize=size, leading=leading, alignment=1 if name == 'heading' else 0)
+          for name, size, leading in [('body', 10.5, 12.2), ('small', 9.2, 10.8), ('heading', 10.5, 12.2)]}
+
+def p(text, style='body'):
+    return Paragraph(escape(str(text)).replace('\n', '<br/>'), styles[style])
+
+def table(rows, widths, header=False, spans=(), small=False, heights=None):
+    t = Table([[p(c, 'small' if small else 'body') if isinstance(c, (str, int)) else c for c in row] for row in rows], colWidths=widths, rowHeights=heights, repeatRows=1 if header else 0)
+    commands = [('GRID', (0, 0), (-1, -1), .5, colors.black), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+                ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]
+    if header:
+        commands.append(('BACKGROUND', (0, 0), (-1, 0), GREEN))
+    commands += [('SPAN', start, end) for start, end in spans]
+    t.setStyle(TableStyle(commands))
+    return t
+
+def section(title, text=None, small=False):
+    story.append(table([[p(title, 'heading')]], [WIDTH], header=True))
+    if text is not None:
+        story.append(table([[text]], [WIDTH], small=small))
+
+def hours(lessons):
+    minutes = lessons * m['lessonMinutes']
+    h, minutes = divmod(minutes, 60)
+    return f'{h}h{minutes:02}' if minutes else f'{h}h'
+
+def day(value):
+    dt = date.fromisoformat(value)
+    return dt.strftime('%d/%m/%Y') + ' (' + ['seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.', 'dom.'][dt.weekday()] + ')\nproposta'
+
+assert m['hours'] * 60 == m['lessonCount'] * m['lessonMinutes'] == 3600
+assert sum(u['theoryLessons'] for u in d['units']) * m['lessonMinutes'] == m['theory'] * 60
+assert sum(u['practiceLessons'] for u in d['units']) * m['lessonMinutes'] == m['practice'] * 60
+for semester in [1, 2]:
+    assert sum(u['theoryLessons'] + u['practiceLessons'] for u in d['units'] if u['semester'] == semester) == 36
+
+story = []
+header = table([[Image(BytesIO(logo.data), width=165, height=165 * 297 / 608), p('Plano de Ensino\nCursos Técnicos Integrados', 'heading')]], [201, WIDTH - 201], heights=[85])
+story.append(header)
+rows = [
+    ['CAMPUS', m['campus'], '', '', '', '', ''],
+    ['CURSO', m['degree'] + ' (INNI)', '', '', '', '', ''],
+    ['COMPONENTE CURRICULAR', m['title'], '', '', '', '', ''],
+    ['CARGA HORÁRIA', 'Total', '60h', 'Teórica', '20h', 'Prática', '40h'],
+    ['NATUREZA DA DISCIPLINA', 'Ensino', '60h', 'Extensão', 'Não prevista', '', ''],
+    ['MODALIDADE DA DISCIPLINA', 'Presencial', '60h', 'A distância', 'Não prevista', '', ''],
+    ['PROFESSOR', m['instructor'], '', '', '', '', ''],
+    ['TURMA', m['className'] + ' - INNI', '', '', '', '', ''],
+    ['PERÍODO LETIVO', '2027 - anual', '', '', '', '', ''],
+    ['PERÍODO DE EXECUÇÃO', '02/02 a 01/07/2027; 26/07 a 20/12/2027', '', '', '', '', ''],
+    ['DIA E HORÁRIO DE ATENDIMENTO', m['attendance'], '', '', '', '', '']]
+spans = [((1, i), (6, i)) for i in [0, 1, 2, 6, 7, 8, 9, 10]] + [((4, i), (6, i)) for i in [4, 5]]
+label_style = ParagraphStyle('label', parent=styles['heading'], alignment=0)
+for row in rows:
+    row[0] = Paragraph(escape(row[0]), label_style)
+fields = table(rows, [201, 97, 116, 80, 75, 44, 71], spans=spans)
+fields.setStyle(TableStyle([('BACKGROUND', (0, 0), (0, -1), GREEN)]))
+story.append(fields)
+section('EMENTA', m['syllabus'])
+section('OBJETIVOS GERAIS', m['generalObjective'])
+section('OBJETIVOS ESPECÍFICOS', '\n'.join(m['specificObjectives']))
+
+story.append(PageBreak())
+rows = [[p('CONTEÚDO PROGRAMÁTICO', 'heading'), p('CARGA HORÁRIA\nTEÓRICA', 'heading'), p('CARGA HORÁRIA\nPRÁTICA', 'heading')]]
+for semester in [1, 2]:
+    rows.append([f'{semester}º SEMESTRE - 36 aulas / 30 horas', '', ''])
+    for u in [u for u in d['units'] if u['semester'] == semester]:
+        slides = ', '.join(f'{n:02}' for n in u['presentations'])
+        count = u['theoryLessons'] + u['practiceLessons']
+        rows.append([f"{u['title']} ({count} aulas; slides {slides})", hours(u['theoryLessons']), hours(u['practiceLessons'])])
+rows.append(['TOTAL ANUAL - 72 aulas de 50 minutos = 60 horas', '20h', '40h'])
+story.append(table(rows, [548, 68, 68], header=True, small=True))
+section('ORGANIZAÇÃO DAS AULAS', 'Cada semestre: 30 aulas de conteúdo, práticas e trabalhos + 6 aulas para três provas (2 aulas por prova). Os dois trabalhos de cada semestre integram as práticas. As cargas por bloco incluem as atividades previstas; horas apresentadas em h/min.', small=True)
+section('PRÉ-REQUISITOS E/OU CORREQUISITOS', 'Conforme o PPC do curso; informação não indicada no modelo recebido.', small=True)
+
+story.append(PageBreak())
+section('METODOLOGIAS UTILIZADAS E RECURSOS', m['methodology'], small=True)
+section('SISTEMA DE AVALIAÇÃO', m['evaluationNote'], small=True)
+for semester in [1, 2]:
+    section(f'{semester}º SEMESTRE - 3 PROVAS E 2 TRABALHOS')
+    rows = [['INSTRUMENTO', 'CONTEÚDOS', 'PONTUAÇÃO', 'DATA']]
+    for a in d['assessments']:
+        if a['semester'] == semester:
+            rows.append([a['code'] + ' - ' + a['kind'], a['scope'], a['points'], day(a['date'])])
+    rows.append(['TOTAL DO SEMESTRE', '3 provas e 2 trabalhos', 50, ''])
+    story.append(table(rows, [190, 290, 84, 120], header=True, small=True))
+section('OBSERVAÇÕES SOBRE O CALENDÁRIO', m['calendarNote'], small=True)
+
+story.append(PageBreak())
+section('AÇÕES PEDAGÓGICAS ADEQUADAS ÀS NECESSIDADES ESPECÍFICAS DOS DISCENTES\n(Apenas quando identificadas as necessidades)', 'Adaptações de recursos, atividades e instrumentos serão planejadas conforme as necessidades identificadas dos estudantes, em articulação com as equipes pedagógica e do Napne. Cada situação será analisada individualmente, preservando os objetivos de aprendizagem.')
+section('DIÁLOGOS COM A INOVAÇÃO, INTERDISCIPLINARIDADE E PESQUISA', 'Integração entre redes, programação e administração de sistemas. O projeto lógico articula endereçamento, roteamento, serviços e uma aplicação em containers, com documentação, testes e apresentação ao vivo. As atividades de sockets aproximam protocolos de transporte do desenvolvimento de aplicações. Não há ação de extensão adicional definida no material recebido.')
+section('REFERÊNCIA - FORMATO ABNT')
+section('Bibliografia Básica (títulos, periódicos, etc.)')
+story.append(table([['Título/Periódico', 'Autor', 'Ed.', 'Local', 'Editora', 'Ano'], ['Dominando Linux - A Bíblia', 'DANESH, A.', 'Não informada', 'São Paulo', 'Makron', '2000'], ['Linux - Redes e Servidores', 'MORIMOTO, Carlos E.', '2ª', 'Não informado', 'Não informada', '2006']], [235, 155, 60, 85, 89, 60], small=True))
+section('Bibliografia Complementar (títulos, periódicos, etc.)', 'Não indicada no modelo recebido. Referências básicas preservadas; dados bibliográficos ausentes precisam de conferência docente.', small=True)
+section('MATERIAIS DIDÁTICOS E COMPLEMENTAÇÃO DA EMENTA', 'Apresentações autorais 01-17, 19 e 20, com atividades e desafios. Os links da página da disciplina abrem o index.html original de cada deck. ' + m['coverageNote'], small=True)
+for title, url in [('Página da disciplina', 'https://rafaelsilvag.github.io/teaching/2027/1/computer-networks-ii/'), ('Calendário integrado 2027', 'https://rafaelsilvag.github.io/teaching/2027/calendario_integrado_2027.pdf'), ('Códigos das aulas', m['codeRepository'])]:
+    paragraph = Paragraph(escape(title) + ': <link href="' + url + '" color="#1d4ed8">' + url + '</link>', styles['small'])
+    story.append(table([[paragraph]], [WIDTH]))
+section('SITUAÇÃO DO PLANO', 'Proposta de atualização - não analisado.', small=True)
+
+story.append(PageBreak())
+section('ESTRATÉGIAS DE RECUPERAÇÃO PARALELA', 'Retomada dos conteúdos após as devolutivas, atendimento individual, revisão de configurações e novas atividades de verificação. Os instrumentos abaixo são uma proposta de acompanhamento e não acrescentam avaliações à pontuação regular. A forma de registro e os critérios de recuperação seguem as normas e orientações institucionais aplicáveis.')
+rows = [['SEMESTRE / INSTRUMENTO', 'CONTEÚDO DE REFERÊNCIA', 'PERÍODO DE OFERTA', 'VALOR DE REFERÊNCIA']]
+for a in d['assessments']:
+    rows.append([f"{a['semester']}º / {a['code']}", a['scope'], 'Após a devolutiva, em data a definir', a['points']])
+story.append(table(rows, [120, 310, 160, 94], header=True, small=True))
+section('PRÁTICA PROFISSIONAL INTEGRADA', 'Prevista no modelo técnico original. A carga específica da PPI precisa ser definida no âmbito das 60 horas do componente, conforme o planejamento institucional.', small=True)
+SimpleDocTemplate(str(COURSE / 'plano-de-ensino.pdf'), pagesize=landscape(A4), leftMargin=54, rightMargin=841.89-54-WIDTH, topMargin=54, bottomMargin=54, title='Plano de Ensino - Redes de Computadores II - INNI - 2027', author=m['instructor']).build(story)
+print('PDF INNI atualizado no padrão institucional de Serviços de Redes para Internet: 60h / 72 aulas.')
